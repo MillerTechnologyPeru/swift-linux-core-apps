@@ -3,8 +3,9 @@
 //  CoreApps
 //
 
-/// The desktop's appearance, as the settings portal serves it. A value is
-/// `nil` when the portal didn't serve it.
+/// The desktop's appearance, as the settings portal serves it, and what
+/// it does when it's left unused. A value is `nil` when the portal didn't
+/// serve it.
 public struct DesktopAppearance: Hashable, Sendable {
 
     public var colorScheme: ColorSchemePreference?
@@ -25,6 +26,12 @@ public struct DesktopAppearance: Hashable, Sendable {
 
     public var buttonLayout: ButtonLayout?
 
+    /// The seconds unused before the screens turn off, or 0 for never.
+    public var screenOffDelay: UInt32?
+
+    /// Whether the screen locks when it turns off.
+    public var locksWhenIdle: Bool?
+
     public init(
         colorScheme: ColorSchemePreference? = nil,
         accentColor: AccentColor? = nil,
@@ -34,7 +41,9 @@ public struct DesktopAppearance: Hashable, Sendable {
         iconTheme: String? = nil,
         cursorTheme: String? = nil,
         cursorSize: Int? = nil,
-        buttonLayout: ButtonLayout? = nil
+        buttonLayout: ButtonLayout? = nil,
+        screenOffDelay: UInt32? = nil,
+        locksWhenIdle: Bool? = nil
     ) {
         self.colorScheme = colorScheme
         self.accentColor = accentColor
@@ -45,6 +54,8 @@ public struct DesktopAppearance: Hashable, Sendable {
         self.cursorTheme = cursorTheme
         self.cursorSize = cursorSize
         self.buttonLayout = buttonLayout
+        self.screenOffDelay = screenOffDelay
+        self.locksWhenIdle = locksWhenIdle
     }
 
     /// The appearance a `ReadAll` reply's values describe, keyed by
@@ -137,6 +148,10 @@ public extension DesktopAppearance {
             cursorSize = Int(size)
         case let (.buttonLayout, .string(setting)):
             buttonLayout = ButtonLayout(setting: setting)
+        case let (.idleDelay, .uint32(seconds)):
+            screenOffDelay = seconds
+        case let (.lockEnabled, .bool(locks)):
+            locksWhenIdle = locks
         default:
             break
         }
@@ -174,6 +189,10 @@ public extension DesktopAppearance {
             cursorSize.map { .int32(Int32(clamping: $0)) }
         case .buttonLayout:
             buttonLayout.map { .string($0.setting) }
+        case .idleDelay:
+            screenOffDelay.map { .uint32($0) }
+        case .lockEnabled:
+            locksWhenIdle.map { .bool($0) }
         }
     }
 
