@@ -64,7 +64,7 @@ Size is relative: S is days of UI work on finished platform pieces, L needs a ne
 | Software store | Native | Installs and removes software, applies OS updates; plugin backends (below) | L |
 | Settings | Native | The desktop's settings service over D-Bus; NetworkManager, BlueZ, PipeWire and UPower for the panes after Appearance | L |
 
-A terminal is not in this list. The OS needs a Settings app to join Wi-Fi and pair devices, which phase D assumes. It is native, since it talks to system daemons. Its Appearance pane is written: it reads through the settings portal and changes settings through swift-linux-shell's settings service. Wi-Fi, Bluetooth, Displays, Sound, Power, Default Apps and About are listed, and say they are not here yet.
+A terminal is not in this list. The OS needs a Settings app to join Wi-Fi and pair devices, which phase D assumes. It is native, since it talks to system daemons. Its Appearance pane is written: it reads through the settings portal and changes settings through swift-linux-shell's settings service. Wi-Fi joins, leaves and forgets networks through NetworkManager; Bluetooth connects, pairs and forgets devices through BlueZ, serving the agent BlueZ asks while pairing; Power shows the battery from UPower, chooses the power mode through power-profiles-daemon, and sets when the screens turn off and lock through the settings service. Those three are tried against stand-ins for the services, not yet against a real Wi-Fi or Bluetooth device. Displays, Sound, Default Apps and About are listed, and say they are not here yet.
 
 ### Rule for future apps
 
