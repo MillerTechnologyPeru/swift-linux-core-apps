@@ -1,0 +1,103 @@
+# Builds the native apps, Files and Settings, as programs on Cacao for a
+# system image (Buildroot and the like), and installs each as an AppRuntime app
+# bundle of format version 1:
+#
+#   <prefix>/lib/linux-app/<id>.app/{manifest.json, run.sh, bin/<arch>/<program>}
+#
+# with a launcher in <prefix>/bin that runs the bundle's run.sh, and, for
+# Files, the registrations of the desktop portal's file chooser. Swift, Cacao,
+# DBus and SDL3 are the installed ones, found where the compiler finds its own
+# modules, or in search paths given in CMAKE_Swift_FLAGS.
+#
+# SwiftPM (Package.swift) stays the way to develop and test the apps, and
+# Scripts/native-bundle.sh the way to bundle a SwiftPM build.
+
+cmake_minimum_required(VERSION 3.22...4.2)
+
+if(POLICY CMP0157)
+  cmake_policy(SET CMP0157 NEW)
+endif()
+
+project(CoreApps
+  LANGUAGES Swift)
+
+option(COREAPPS_BUILD_FILES "Build Files" ON)
+option(COREAPPS_BUILD_SETTINGS "Build Settings" ON)
+set(COREAPPS_VERSION "0.1" CACHE STRING "The apps' version, in their manifests")
+set(COREAPPS_BUILD "1" CACHE STRING "The apps' build number, in their manifests")
+
+set(CMAKE_Swift_LANGUAGE_VERSION 6)
+
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+set(CMAKE_Swift_MODULE_DIRECTORY ${CMAKE_BINARY_DIR}/swift)
+
+list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake/modules)
+include(CoreAppsSupport)
+
+# The apps' modules are linked into their programs, as the programs are the
+# only thing that uses them.
+set(BUILD_SHARED_LIBS OFF)
+
+# The Native trait: the flavor of apps that are programs on Cacao.
+add_compile_options("$<$<COMPILE_LANGUAGE:Swift>:SHELL:-DNative>")
+
+coreapps_add_module(AppUI)
+target_link_libraries(AppUI PUBLIC Cacao CacaoSDL)
+
+coreapps_add_module(CoreAppsUI)
+target_link_libraries(CoreAppsUI PUBLIC AppUI)
+
+if(COREAPPS_BUILD_FILES)
+  coreapps_add_module(FilesCore)
+
+  coreapps_add_module(FilesPortal)
+  target_link_libraries(FilesPortal PUBLIC FilesCore DBus)
+
+  coreapps_add_module(FilesVolumes)
+  target_link_libraries(FilesVolumes PUBLIC FilesCore DBus)
+
+  coreapps_add_module(Files)
+  target_link_libraries(Files PUBLIC
+    AppUI CoreAppsUI FilesCore FilesPortal FilesVolumes CacaoHost)
+
+  coreapps_add_app(
+    ID org.pureswift.files
+    NAME Files
+    DESCRIPTION "Browse, search and manage files and folders"
+    EXECUTABLE files
+    MODULE Files
+    SOURCE Sources/FilesNative/main.swift)
+
+  # The desktop portal's file chooser: its registration with
+  # xdg-desktop-portal, and the D-Bus activation that starts it for a request.
+  configure_file(
+    Data/org.freedesktop.impl.portal.desktop.cacao.files.service.in
+    ${CMAKE_BINARY_DIR}/org.freedesktop.impl.portal.desktop.cacao.files.service
+    @ONLY)
+  install(FILES
+      ${CMAKE_BINARY_DIR}/org.freedesktop.impl.portal.desktop.cacao.files.service
+    DESTINATION share/dbus-1/services)
+  install(FILES Data/cacao-files.portal
+    DESTINATION share/xdg-desktop-portal/portals)
+endif()
+
+if(COREAPPS_BUILD_SETTINGS)
+  coreapps_add_module(SettingsCore)
+  target_link_libraries(SettingsCore PUBLIC DBus)
+
+  coreapps_add_module(Settings)
+  # Settings' views belong to the main actor, as SwiftPM builds them.
+  target_compile_options(Settings PRIVATE
+    "$<$<COMPILE_LANGUAGE:Swift>:SHELL:-default-isolation MainActor>")
+  target_link_libraries(Settings PUBLIC AppUI CoreAppsUI SettingsCore)
+
+  coreapps_add_app(
+    ID org.pureswift.settings
+    NAME Settings
+    DESCRIPTION "Appearance, Wi-Fi, Bluetooth and power"
+    EXECUTABLE settings
+    MODULE Settings
+    SOURCE Sources/SettingsNative/main.swift)
+endif()
