@@ -56,6 +56,12 @@ public enum SettingKey: String, CaseIterable, Hashable, Sendable {
     /// `b`: whether the screen locks when it turns off.
     case lockEnabled = "lock-enabled"
 
+    // org.pureswift.cacao
+
+    /// `b`: whether the desktop draws its effects, such as the shadows
+    /// under windows.
+    case effects = "effects"
+
     /// The key's name in its namespace.
     public var name: String {
         rawValue
@@ -73,6 +79,8 @@ public enum SettingKey: String, CaseIterable, Hashable, Sendable {
             SettingKey.sessionNamespace
         case .lockEnabled:
             SettingKey.screensaverNamespace
+        case .effects:
+            SettingKey.cacaoNamespace
         }
     }
 
@@ -99,8 +107,12 @@ public enum SettingKey: String, CaseIterable, Hashable, Sendable {
     /// GNOME's screensaver settings, for locking.
     public static let screensaverNamespace = "org.gnome.desktop.screensaver"
 
+    /// The desktop's own settings, which only swift-linux-shell serves.
+    public static let cacaoNamespace = "org.pureswift.cacao"
+
     /// Every namespace a key is in, as `ReadAll` is asked for them.
     public static let namespaces = [
         appearanceNamespace, interfaceNamespace, windowManagerNamespace, sessionNamespace, screensaverNamespace,
+        cacaoNamespace,
     ]
 }
