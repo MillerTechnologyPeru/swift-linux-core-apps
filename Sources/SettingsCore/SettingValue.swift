@@ -25,7 +25,9 @@ public extension SettingKey {
     /// of another type, from a portal that disagrees, is ignored.
     func accepts(_ value: SettingValue) -> Bool {
         switch (self, value) {
-        case (.colorScheme, .uint32), (.contrast, .uint32):
+        case (.colorScheme, .uint32), (.contrast, .uint32), (.idleDelay, .uint32):
+            true
+        case (.lockEnabled, .bool):
             true
         case (.accentColor, .color):
             true
