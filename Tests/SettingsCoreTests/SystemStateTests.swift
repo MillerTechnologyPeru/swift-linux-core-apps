@@ -194,6 +194,29 @@ import Testing
     #expect(ScreenOffDelay.title(90) == "1 min 30 s")
 }
 
+@Test func readsAndWritesTheEffectsSetting() {
+    var appearance = DesktopAppearance()
+    #expect(appearance.effects == nil)
+    #expect(appearance.value(for: .effects) == nil)
+    let changed = appearance.apply(namespace: "org.pureswift.cacao", key: "effects", value: .bool(false))
+    #expect(changed)
+    #expect(appearance.effects == false)
+    #expect(appearance.value(for: .effects) == .bool(false))
+    #expect(SettingKey.namespaces.contains("org.pureswift.cacao"))
+    // A value of another type, or the key in another namespace, is ignored.
+    let wrongType = appearance.apply(namespace: "org.pureswift.cacao", key: "effects", value: .uint32(1))
+    let wrongNamespace = appearance.apply(namespace: "org.freedesktop.appearance", key: "effects", value: .bool(true))
+    #expect(!wrongType)
+    #expect(!wrongNamespace)
+    #expect(appearance.effects == false)
+    // Turning them on is one change to send.
+    var wanted = appearance
+    wanted.effects = true
+    let changes = wanted.changes(from: appearance)
+    #expect(changes.count == 1)
+    #expect(changes.first?.key == .effects)
+}
+
 @Test func readsAndWritesIdleSettings() {
     var appearance = DesktopAppearance()
     let delayChanged = appearance.apply(namespace: "org.gnome.desktop.session", key: "idle-delay", value: .uint32(600))

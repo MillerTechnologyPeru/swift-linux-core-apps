@@ -32,6 +32,10 @@ public struct DesktopAppearance: Hashable, Sendable {
     /// Whether the screen locks when it turns off.
     public var locksWhenIdle: Bool?
 
+    /// Whether the desktop draws its effects, such as the shadows under
+    /// windows. Only swift-linux-shell's desktop has the setting.
+    public var effects: Bool?
+
     public init(
         colorScheme: ColorSchemePreference? = nil,
         accentColor: AccentColor? = nil,
@@ -43,7 +47,8 @@ public struct DesktopAppearance: Hashable, Sendable {
         cursorSize: Int? = nil,
         buttonLayout: ButtonLayout? = nil,
         screenOffDelay: UInt32? = nil,
-        locksWhenIdle: Bool? = nil
+        locksWhenIdle: Bool? = nil,
+        effects: Bool? = nil
     ) {
         self.colorScheme = colorScheme
         self.accentColor = accentColor
@@ -56,6 +61,7 @@ public struct DesktopAppearance: Hashable, Sendable {
         self.buttonLayout = buttonLayout
         self.screenOffDelay = screenOffDelay
         self.locksWhenIdle = locksWhenIdle
+        self.effects = effects
     }
 
     /// The appearance a `ReadAll` reply's values describe, keyed by
@@ -152,6 +158,8 @@ public extension DesktopAppearance {
             screenOffDelay = seconds
         case let (.lockEnabled, .bool(locks)):
             locksWhenIdle = locks
+        case let (.effects, .bool(on)):
+            effects = on
         default:
             break
         }
@@ -193,6 +201,8 @@ public extension DesktopAppearance {
             screenOffDelay.map { .uint32($0) }
         case .lockEnabled:
             locksWhenIdle.map { .bool($0) }
+        case .effects:
+            effects.map { .bool($0) }
         }
     }
 
