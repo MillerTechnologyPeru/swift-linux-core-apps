@@ -47,20 +47,20 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
     /// Whether the pane does anything yet. The others are listed so the
     /// sidebar has the shape it will, and say they aren't here yet.
     public var isAvailable: Bool {
-        self == .appearance
+        switch self {
+        case .wifi, .bluetooth, .power, .appearance: true
+        case .displays, .sound, .defaultApps, .about: false
+        }
     }
 
     /// What a pane will need, for one that isn't here yet.
     public var plannedService: String? {
         switch self {
-        case .wifi: "joining networks through NetworkManager"
-        case .bluetooth: "pairing devices through BlueZ"
         case .displays: "arranging screens through the window server"
         case .sound: "choosing outputs and inputs through PipeWire"
-        case .power: "the battery and sleep through UPower and logind"
         case .defaultApps: "choosing apps for files and links through launch services"
         case .about: "the device and system, from os-release and the hardware"
-        case .appearance: nil
+        case .wifi, .bluetooth, .power, .appearance: nil
         }
     }
 

@@ -1,0 +1,202 @@
+//
+//  PowerState.swift
+//  CoreApps
+//
+
+/// How the computer trades speed for power, as power-profiles-daemon
+/// describes it.
+public enum PowerMode: String, CaseIterable, Hashable, Sendable, Identifiable {
+
+    case powerSaver = "power-saver"
+
+    case balanced
+
+    case performance
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .powerSaver: "Low Power"
+        case .balanced: "Balanced"
+        case .performance: "High Performance"
+        }
+    }
+
+    public var detail: String {
+        switch self {
+        case .powerSaver: "Slower, and the battery lasts longer."
+        case .balanced: "Fast when it's needed, and quiet otherwise."
+        case .performance: "As fast as it goes, with more heat and fan."
+        }
+    }
+}
+
+/// The computer's battery, as UPower's display device describes it: one
+/// battery made of every battery the computer has.
+public struct Battery: Hashable, Sendable {
+
+    /// UPower's `State` of a device.
+    public enum Charge: UInt32, Hashable, Sendable {
+        case unknown = 0
+        case charging
+        case discharging
+        case empty
+        case full
+        case pendingCharge
+        case pendingDischarge
+    }
+
+    /// From 0 to 100.
+    public var percentage: Double
+
+    public var charge: Charge
+
+    /// UPower's estimates, or 0 when it has none.
+    public var secondsToEmpty: Int64
+
+    public var secondsToFull: Int64
+
+    public init(percentage: Double, charge: Charge = .unknown, secondsToEmpty: Int64 = 0, secondsToFull: Int64 = 0) {
+        self.percentage = min(max(percentage, 0), 100)
+        self.charge = charge
+        self.secondsToEmpty = secondsToEmpty
+        self.secondsToFull = secondsToFull
+    }
+
+    /// Whether the computer runs from its power adapter.
+    public var isOnPowerAdapter: Bool {
+        switch charge {
+        case .charging, .full, .pendingCharge: true
+        case .unknown, .discharging, .empty, .pendingDischarge: false
+        }
+    }
+
+    public var levelTitle: String {
+        "\(Int(percentage.rounded()))%"
+    }
+
+    /// What it's doing, with UPower's estimate when it has one.
+    public var statusTitle: String {
+        switch charge {
+        case .full:
+            "Fully charged"
+        case .charging:
+            secondsToFull > 0 ? "Charging, \(Self.duration(secondsToFull)) until full" : "Charging"
+        case .pendingCharge:
+            "Plugged in, not charging"
+        case .discharging, .pendingDischarge:
+            secondsToEmpty > 0 ? "On battery, \(Self.duration(secondsToEmpty)) remaining" : "On battery"
+        case .empty:
+            "Empty"
+        case .unknown:
+            "On battery"
+        }
+    }
+
+    /// An SF Symbols name for the level, to the nearest quarter, or for
+    /// charging.
+    public var symbolName: String {
+        if charge == .charging {
+            return "battery.100percent.bolt"
+        }
+        switch percentage {
+        case 87.5...: return "battery.100percent"
+        case 62.5...: return "battery.75percent"
+        case 37.5...: return "battery.50percent"
+        case 12.5...: return "battery.25percent"
+        default: return "battery.0percent"
+        }
+    }
+
+    /// Hours and minutes, as `2:05`.
+    public static func duration(_ seconds: Int64) -> String {
+        let minutes = (seconds + 30) / 60
+        let remainder = minutes % 60
+        return "\(minutes / 60):\(remainder < 10 ? "0" : "")\(remainder)"
+    }
+}
+
+/// The computer's power: its battery, if it has one, and its power modes,
+/// if power-profiles-daemon runs.
+public struct PowerState: Hashable, Sendable {
+
+    /// Nil for a computer with no battery, or without UPower.
+    public var battery: Battery?
+
+    /// The modes this computer has, from the least power to the most.
+    /// Empty without the daemon.
+    public var modes: [PowerMode] = []
+
+    public var activeMode: PowerMode?
+
+    /// Why the computer is slower than its mode says, such as
+    /// `high-operating-temperature`, or empty.
+    public var degraded = ""
+
+    public init() { }
+
+    public init(battery: Battery? = nil, modes: [PowerMode], activeMode: PowerMode? = nil, degraded: String = "") {
+        self.battery = battery
+        // In their own order, each once.
+        self.modes = PowerMode.allCases.filter(modes.contains)
+        self.activeMode = activeMode
+        self.degraded = degraded
+    }
+
+    /// Whether there's a mode to choose.
+    public var hasModes: Bool {
+        modes.count > 1
+    }
+
+    /// What holds the computer back, in words, when something does while
+    /// it's asked for its best.
+    public var degradedTitle: String? {
+        guard activeMode == .performance else { return nil }
+        switch degraded {
+        case "":
+            return nil
+        case "lap-detected":
+            return "Slowed while it's on a lap."
+        case "high-operating-temperature":
+            return "Slowed while it's too warm."
+        default:
+            return "Slowed for now."
+        }
+    }
+}
+
+// MARK: - Idleness
+
+/// How long the computer waits, unused, before its screens turn off: the
+/// desktop's `idle-delay`, in seconds, where 0 is never.
+public enum ScreenOffDelay {
+
+    /// The delays to choose from, in seconds.
+    public static let delays: [UInt32] = [60, 120, 300, 600, 900, 1800, 3600, 0]
+
+    /// The choices with the delay set now among them, whatever it is.
+    public static func choices(current: UInt32?) -> [UInt32] {
+        guard let current, !delays.contains(current) else {
+            return delays
+        }
+        // Never stays last.
+        return (delays.dropLast() + [current]).sorted() + [0]
+    }
+
+    public static func title(_ seconds: UInt32) -> String {
+        if seconds == 0 {
+            return "Never"
+        }
+        if seconds < 60 {
+            return seconds == 1 ? "1 second" : "\(seconds) seconds"
+        }
+        if seconds % 3600 == 0 {
+            return seconds == 3600 ? "1 hour" : "\(seconds / 3600) hours"
+        }
+        if seconds % 60 == 0 {
+            return seconds == 60 ? "1 minute" : "\(seconds / 60) minutes"
+        }
+        return "\(seconds / 60) min \(seconds % 60) s"
+    }
+}

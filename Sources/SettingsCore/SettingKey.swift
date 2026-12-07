@@ -4,7 +4,8 @@
 //
 
 /// A setting the desktop serves through the settings portal, by its
-/// namespace and key: the ones the Appearance pane shows and changes.
+/// namespace and key: the ones the Appearance and Power panes show and
+/// change.
 ///
 /// The names are those swift-linux-shell's settings service serves and
 /// takes in `Set`, which are the portal's own and the GNOME ones GTK reads
@@ -44,6 +45,17 @@ public enum SettingKey: String, CaseIterable, Hashable, Sendable {
     /// `s`: window buttons, in GNOME's syntax.
     case buttonLayout = "button-layout"
 
+    // org.gnome.desktop.session
+
+    /// `u`: the seconds unused before the screens turn off, or 0 for
+    /// never.
+    case idleDelay = "idle-delay"
+
+    // org.gnome.desktop.screensaver
+
+    /// `b`: whether the screen locks when it turns off.
+    case lockEnabled = "lock-enabled"
+
     /// The key's name in its namespace.
     public var name: String {
         rawValue
@@ -57,6 +69,10 @@ public enum SettingKey: String, CaseIterable, Hashable, Sendable {
             SettingKey.interfaceNamespace
         case .buttonLayout:
             SettingKey.windowManagerNamespace
+        case .idleDelay:
+            SettingKey.sessionNamespace
+        case .lockEnabled:
+            SettingKey.screensaverNamespace
         }
     }
 
@@ -77,6 +93,14 @@ public enum SettingKey: String, CaseIterable, Hashable, Sendable {
     /// GNOME's window manager settings.
     public static let windowManagerNamespace = "org.gnome.desktop.wm.preferences"
 
+    /// GNOME's session settings, for idleness.
+    public static let sessionNamespace = "org.gnome.desktop.session"
+
+    /// GNOME's screensaver settings, for locking.
+    public static let screensaverNamespace = "org.gnome.desktop.screensaver"
+
     /// Every namespace a key is in, as `ReadAll` is asked for them.
-    public static let namespaces = [appearanceNamespace, interfaceNamespace, windowManagerNamespace]
+    public static let namespaces = [
+        appearanceNamespace, interfaceNamespace, windowManagerNamespace, sessionNamespace, screensaverNamespace,
+    ]
 }

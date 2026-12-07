@@ -10,9 +10,9 @@ import Foundation
 import Observation
 import SettingsCore
 
-/// What Settings knows of the desktop: its appearance as the settings
-/// portal serves it, kept in step as it changes, and whether the settings
-/// service is there to take changes.
+/// What Settings knows of the desktop: its appearance and what it does
+/// when it's unused, as the settings portal serves them, kept in step as
+/// they change, and whether the settings service is there to take changes.
 @Observable
 final class SettingsModel {
 

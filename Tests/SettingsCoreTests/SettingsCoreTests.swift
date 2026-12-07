@@ -50,6 +50,12 @@ let served: [String: [String: SettingValue]] = [
     "org.gnome.desktop.wm.preferences": [
         "button-layout": .string("close,minimize,maximize:"),
     ],
+    "org.gnome.desktop.session": [
+        "idle-delay": .uint32(300),
+    ],
+    "org.gnome.desktop.screensaver": [
+        "lock-enabled": .bool(true),
+    ],
 ]
 
 @Test func readsWhatThePortalServes() {
@@ -272,6 +278,6 @@ let served: [String: [String: SettingValue]] = [
     let listed = SettingsPane.groups.flatMap(\.panes)
     #expect(listed.count == SettingsPane.allCases.count)
     #expect(Set(listed) == Set(SettingsPane.allCases))
-    #expect(SettingsPane.allCases.filter(\.isAvailable) == [.appearance])
+    #expect(SettingsPane.allCases.filter(\.isAvailable) == [.wifi, .bluetooth, .power, .appearance])
     #expect(SettingsPane.allCases.allSatisfy { $0.isAvailable == ($0.plannedService == nil) })
 }
