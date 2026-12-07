@@ -96,29 +96,8 @@ cat > "$bundle/manifest.json" <<EOF
 }
 EOF
 
-# §6.3: selects the architecture, sets the working directory to the bundle
-# root and runs the program; the Swift runtime and Cacao come from the OS.
-cat > "$bundle/run.sh" <<'EOF'
-#!/bin/sh
-here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-case "$(uname -m)" in
-aarch64|arm64) arch=arm64 ;;
-x86_64|amd64) arch=x86_64 ;;
-i?86) arch=i386 ;;
-armv7*) arch=armv7 ;;
-armv6*) arch=armv6 ;;
-armv5*) arch=armv5 ;;
-*) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;;
-esac
-exe=$(sed -n 's/.*"executable" *: *"\([^"]*\)".*/\1/p' "$here/manifest.json")
-bin=$here/bin/$arch/$exe
-[ -x "$bin" ] || { echo "no $exe for $arch in this bundle" >&2; exit 1; }
-[ -d "$here/lib/$arch" ] && export LD_LIBRARY_PATH=$here/lib/$arch${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
-export BUNDLE_PATH=$here
-cd "$here"
-exec "$bin" "$@"
-EOF
-chmod 0755 "$bundle/run.sh"
+# §6.3: Bundle/run.sh, which the CMake build installs too.
+install -m 0755 "$root/Bundle/run.sh" "$bundle/run.sh"
 
 # §3.2: the manifest names a program that is there, for every architecture.
 [ -x "$bundle/bin/$arch/$executable" ] && [ -s "$bundle/manifest.json" ]
