@@ -22,7 +22,7 @@ struct SelectionMark: View {
     }
 }
 
-/// A row for a file or folder: its symbol, its name, and for a file its
+/// A row for a file or folder: its picture or symbol, its name, and for a file its
 /// size and when it changed.
 struct FileRow: View {
 
@@ -42,8 +42,7 @@ struct FileRow: View {
             if let mark {
                 SelectionMark(isPicked: mark)
             }
-            Image(systemName: item.kind.symbolName)
-                .foregroundStyle(item.isFolder ? Color.accentColor : Color.secondary)
+            FileIcon(item: item, side: 24)
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
@@ -79,7 +78,8 @@ struct FileRow: View {
     }
 }
 
-/// A file or folder in a grid: a large symbol over its name.
+/// A file or folder in a grid: its picture or a large symbol over its
+/// name.
 struct FileTile: View {
 
     let item: FileItem
@@ -90,9 +90,7 @@ struct FileTile: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            Image(systemName: item.kind.symbolName)
-                .font(.system(size: 40))
-                .foregroundStyle(item.isFolder ? Color.accentColor : Color.secondary)
+            FileIcon(item: item, side: 52, symbolSize: 40)
                 .frame(height: 52)
             Text(item.name)
                 .font(.caption)
