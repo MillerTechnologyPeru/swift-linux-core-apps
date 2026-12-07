@@ -158,6 +158,8 @@ public extension DesktopAppearance {
             screenOffDelay = seconds
         case let (.lockEnabled, .bool(locks)):
             locksWhenIdle = locks
+        case let (.effects, .bool(on)):
+            effects = on
         default:
             break
         }
@@ -199,8 +201,8 @@ public extension DesktopAppearance {
             screenOffDelay.map { .uint32($0) }
         case .lockEnabled:
             locksWhenIdle.map { .bool($0) }
-        default:
-            nil
+        case .effects:
+            effects.map { .bool($0) }
         }
     }
 
