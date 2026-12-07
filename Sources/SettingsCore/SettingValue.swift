@@ -27,7 +27,7 @@ public extension SettingKey {
         switch (self, value) {
         case (.colorScheme, .uint32), (.contrast, .uint32), (.idleDelay, .uint32):
             true
-        case (.lockEnabled, .bool):
+        case (.lockEnabled, .bool), (.effects, .bool):
             true
         case (.accentColor, .color):
             true
