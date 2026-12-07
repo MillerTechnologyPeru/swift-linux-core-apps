@@ -56,6 +56,14 @@ struct AppearanceView: View {
             } footer: {
                 Text(accentDescription(appearance.accentColor))
             }
+            if appearance.effects != nil {
+                Section {
+                    Toggle("Desktop Effects", isOn: effects)
+                        .accessibilityIdentifier("effects")
+                } footer: {
+                    Text("The shadows under windows, and the like. Without them the desktop draws faster on older graphics cards.")
+                }
+            }
             Section("Window Buttons") {
                 ForEach(ButtonLayout.Preset.allCases) { preset in
                     CheckRow(title: preset.title, detail: preset.detail, isChecked: appearance.buttonLayout?.preset == preset) {
@@ -114,6 +122,13 @@ struct AppearanceView: View {
         Binding(
             get: { model.appearance.contrast == .high },
             set: { model.setContrast($0 ? .high : .normal) }
+        )
+    }
+
+    private var effects: Binding<Bool> {
+        Binding(
+            get: { model.appearance.effects ?? false },
+            set: { model.set(.effects, to: .bool($0)) }
         )
     }
 
