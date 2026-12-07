@@ -1,0 +1,12 @@
+{
+  "architectures" : [ "@BUNDLE_ARCH@" ],
+  "build" : "@BUNDLE_BUILD@",
+  "capabilities" : [ "Display" ],
+  "description" : "@BUNDLE_DESCRIPTION@",
+  "executable" : "@BUNDLE_EXECUTABLE@",
+  "formatVersion" : 1,
+  "id" : "@BUNDLE_ID@",
+  "name" : "@BUNDLE_NAME@",
+  "sdk" : "1.0",
+  "version" : "@BUNDLE_VERSION@"
+}
