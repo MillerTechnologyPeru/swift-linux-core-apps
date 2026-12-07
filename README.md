@@ -89,6 +89,7 @@ otherwise.
 ```sh
 swift run --traits Native calculator
 swift run --traits Native files [folder]
+swift run --traits Native files --trash
 swift run --traits Native files --desktop [--wallpaper image.png]
 swift run --traits Native images [image or folder]
 swift run --traits Native music [folder]
