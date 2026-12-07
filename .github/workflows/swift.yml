@@ -127,6 +127,20 @@ jobs:
           CACAO_SCREENSHOT=camera.png .build/debug/camera
           # No session bus in the container, which Settings says.
           CACAO_SCREENSHOT=settings.png .build/debug/settings
+      # Files and Settings as AppRuntime bundles (format version 1), the
+      # programs themselves: they use the session and system buses and the
+      # user's files, which a guest's sandbox doesn't allow.
+      - name: Bundle Files and Settings
+        run: |
+          apt-get install -y --no-install-recommends squashfs-tools
+          Scripts/native-bundle.sh files --squashfs --out "$PWD/bundles"
+          Scripts/native-bundle.sh settings --squashfs --out "$PWD/bundles"
+          cat bundles/*.app/manifest.json
+      - name: Upload the bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundles-x86_64
+          path: bundles/*.squashfs
 
   # Linux on arm64, linked statically against musl with Swift's static SDK:
   # the guest flavor and the apps' logic. Cacao's flavor isn't built this
