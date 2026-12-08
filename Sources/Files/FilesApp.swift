@@ -28,6 +28,9 @@ public struct FilesApp: App {
         }
     }
 
+    /// A browsing window's size on a desktop.
+    static let windowSize = (width: CGFloat(860), height: CGFloat(560))
+
     /// The window group of browsing windows, which the desktop opens
     /// folders in.
     static let browserID = "browser"
@@ -68,21 +71,21 @@ public struct FilesApp: App {
                 namespace: "cacao-desktop"
             )
         }
-        // On a desktop the window opens at a phone's size.
+        // Wide enough for the sidebar beside a folder.
         WindowGroup("Files", id: Self.browserID, for: URL.self) { $folder in
             BrowserView(path: folder.map { [.folder($0)] } ?? Self.launchPath)
         }
-        .defaultSize(width: Metrics.phoneSize.width, height: Metrics.phoneSize.height)
+        .defaultSize(width: Self.windowSize.width, height: Self.windowSize.height)
         // The desktop shows the file chooser's dialogs too.
         if !Self.isFileChooser {
             fileChooser
         }
         #elseif os(macOS)
-        // On a desktop the window opens at a phone's size.
+        // Wide enough for the sidebar beside a folder.
         WindowGroup("Files") {
             BrowserView(path: Self.launchPath)
         }
-        .defaultSize(width: Metrics.phoneSize.width, height: Metrics.phoneSize.height)
+        .defaultSize(width: Self.windowSize.width, height: Self.windowSize.height)
         #else
         WindowGroup {
             BrowserView(path: Self.launchPath)
@@ -135,10 +138,15 @@ private final class ServingResult: @unchecked Sendable {
 
 #endif
 
-/// The places to browse from, and the folders opened from them, one over
-/// the other as on a phone.
+/// The places to browse from in a sidebar, and the one chosen beside it
+/// with the folders opened from it; one over the other at a phone's width.
 public struct BrowserView: View {
 
+    /// The place chosen in the sidebar, or a folder the window was opened
+    /// at, which needn't be one of the sidebar's.
+    @State private var place: Place?
+
+    /// The folders opened from the place, one over the other.
     @State private var path: [Place]
 
     @StateObject private var model = FilesModel()
@@ -153,31 +161,35 @@ public struct BrowserView: View {
 
     private let locations: [Location]
 
-    /// - Parameter folder: A folder to show at first, over the locations.
+    /// - Parameter folder: A folder to show at first, in place of the
+    ///   first of the locations.
     public init(opening folder: URL? = nil, locations: [Location] = Location.standard()) {
         self.init(path: folder.map { [.folder($0)] } ?? [], locations: locations)
     }
 
-    /// - Parameter path: What to show at first, over the locations.
+    /// - Parameter path: What to show at first, and what's opened from
+    ///   it; empty for the first of the locations.
     init(path: [Place], locations: [Location] = Location.standard()) {
         self.locations = locations
-        self._path = State(initialValue: path)
+        self._place = State(initialValue: path.first ?? locations.first.map { .folder($0.url) })
+        self._path = State(initialValue: Array(path.dropFirst()))
     }
 
     public var body: some View {
-        NavigationStack(path: $path) {
+        NavigationSplitView {
             places
                 .navigationTitle("Files")
-                .navigationDestination(for: Place.self) { place in
-                    switch place {
-                    case let .folder(folder):
-                        FolderView(folder: folder, locations: locations, path: $path)
-                    case .trash:
-                        TrashView()
-                    case .starred:
-                        StarredView(path: $path)
+        } detail: {
+            NavigationStack(path: $path) {
+                shown
+                    .navigationDestination(for: Place.self) { place in
+                        view(for: place)
                     }
-                }
+            }
+        }
+        // Another place starts from itself, with nothing opened.
+        .onChange(of: place) { _, _ in
+            path = []
         }
         .environmentObject(model)
         .sheet(item: $renamedBookmark) { bookmark in
@@ -196,6 +208,30 @@ public struct BrowserView: View {
         }
     }
 
+    /// The place chosen, or what says none is.
+    @ViewBuilder
+    private var shown: some View {
+        if let place {
+            view(for: place)
+        } else {
+            EmptyState("No Place Chosen", message: "Choose a place to see what's in it.")
+        }
+    }
+
+    @ViewBuilder
+    private func view(for place: Place) -> some View {
+        switch place {
+        case let .folder(folder):
+            FolderView(folder: folder, locations: locations, path: $path)
+        case .trash:
+            TrashView()
+        case .starred:
+            StarredView(path: $path)
+        case .disk:
+            EmptyState("Not Mounted", message: "Mount the volume to see what's in it.")
+        }
+    }
+
     private var failureIsShown: Binding<Bool> {
         Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } })
     }
@@ -205,20 +241,19 @@ public struct BrowserView: View {
         let _ = model.changes
         let bookmarks = model.bookmarks.load()
         let volumes = Volume.mounted()
-        return List {
+        // A row is chosen by its identity in the list, which is its place.
+        return List(selection: $place) {
             Section("Places") {
-                ForEach(locations) { location in
-                    PlaceRow(name: location.name, symbolName: location.symbolName, detail: nil, place: .folder(location.url))
-                }
-                PlaceRow(name: "Starred", symbolName: "star", detail: nil, place: .starred)
-                if model.showsTrash {
-                    PlaceRow(name: "Trash", symbolName: "trash", detail: nil, place: .trash)
+                ForEach(standardPlaces, id: \.place) { entry in
+                    PlaceRow(name: entry.name, symbolName: entry.symbolName, detail: nil)
+                        .tag(entry.place)
                 }
             }
             if !bookmarks.isEmpty {
                 Section("Bookmarks") {
-                    ForEach(bookmarks) { bookmark in
-                        PlaceRow(name: bookmark.name, symbolName: "bookmark", detail: nil, place: .folder(bookmark.url))
+                    ForEach(bookmarks, id: \.place) { bookmark in
+                        PlaceRow(name: bookmark.name, symbolName: "bookmark", detail: nil)
+                            .tag(bookmark.place)
                             .contextMenu {
                                 Button("Rename") { renamedBookmark = bookmark }
                                 Button("Remove from Bookmarks", role: .destructive) {
@@ -232,13 +267,14 @@ public struct BrowserView: View {
             if disks.usesUDisks {
                 if !disks.volumes.isEmpty {
                     Section("Volumes") {
-                        ForEach(disks.volumes) { volume in
+                        ForEach(disks.volumes, id: \.place) { volume in
                             VolumeRow(
                                 volume: volume,
                                 model: disks,
-                                open: { path = [.folder($0)] },
+                                open: { place = .folder($0) },
                                 fail: { model.failure = $0 }
                             )
+                            .tag(volume.place)
                         }
                     }
                 }
@@ -253,18 +289,28 @@ public struct BrowserView: View {
         }
     }
 
+    /// The locations, then the lists that aren't folders.
+    private var standardPlaces: [(name: String, symbolName: String, place: Place)] {
+        var places = locations.map { (name: $0.name, symbolName: $0.symbolName, place: Place.folder($0.url)) }
+        places.append((name: "Starred", symbolName: "star", place: .starred))
+        if model.showsTrash {
+            places.append((name: "Trash", symbolName: "trash", place: .trash))
+        }
+        return places
+    }
+
     /// The volumes mounted, as `/proc/self/mounts` lists them.
     private func mountedVolumes(_ volumes: [Volume]) -> some View {
         Group {
             if !volumes.isEmpty {
                 Section("Volumes") {
-                    ForEach(volumes) { volume in
+                    ForEach(volumes, id: \.place) { volume in
                         PlaceRow(
                             name: volume.name,
                             symbolName: "tray",
-                            detail: volume.space.map { "\(ByteCount.format($0.free)) free of \(ByteCount.format($0.total))" },
-                            place: .folder(volume.url)
+                            detail: volume.space.map { "\(ByteCount.format($0.free)) free of \(ByteCount.format($0.total))" }
                         )
+                        .tag(volume.place)
                     }
                 }
             }
@@ -272,7 +318,19 @@ public struct BrowserView: View {
     }
 }
 
-/// A row for somewhere to browse.
+extension Bookmark {
+
+    /// The bookmark's folder, as the sidebar's list chooses it.
+    var place: Place { .folder(url) }
+}
+
+extension Volume {
+
+    var place: Place { .folder(url) }
+}
+
+/// A row for somewhere to browse. The sidebar's list chooses it by the
+/// place it's tagged with.
 struct PlaceRow: View {
 
     let name: String
@@ -281,27 +339,23 @@ struct PlaceRow: View {
 
     let detail: String?
 
-    let place: Place
-
     var body: some View {
-        NavigationLink(value: place) {
-            HStack(spacing: 12) {
-                Image(systemName: symbolName)
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 24)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(name)
+        HStack(spacing: 12) {
+            Image(systemName: symbolName)
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name)
+                    .lineLimit(1)
+                if let detail {
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(Color.secondary)
                         .lineLimit(1)
-                    if let detail {
-                        Text(detail)
-                            .font(.caption)
-                            .foregroundStyle(Color.secondary)
-                            .lineLimit(1)
-                    }
                 }
             }
-            .frame(minHeight: Metrics.minimumTarget - 16)
         }
+        .frame(minHeight: Metrics.minimumTarget - 16)
     }
 }
 

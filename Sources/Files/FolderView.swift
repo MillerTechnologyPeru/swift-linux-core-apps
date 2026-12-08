@@ -98,6 +98,17 @@ struct FolderView: View {
                 if let selection { selectionBar(selection, among: items) }
             }
             .navigationTitle(Location.title(for: folder, among: locations))
+            // Shown for another folder, as when another place is chosen in
+            // the sidebar, it starts afresh: nothing picked or searched for.
+            .onChange(of: folder) { _, _ in
+                selection = nil
+                condemned = []
+                sheet = nil
+                searchText = ""
+                searchKind = nil
+                searchAge = .any
+                searchesContents = false
+            }
             .searchable(text: $searchText, prompt: Text("Search this folder"))
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
