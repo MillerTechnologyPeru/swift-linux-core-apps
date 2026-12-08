@@ -1,22 +1,13 @@
 {
-  "originHash" : "0ecbdf30b74b63a22f0714445f3e8e0930e58ab6dab0838d1ea529abd6c912ef",
+  "originHash" : "e1760940697d302acb49df44fa12fd2400f6725e7c8ca376a01d38e9a4cbc301",
   "pins" : [
-    {
-      "identity" : "android",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/PureSwift/Android.git",
-      "state" : {
-        "branch" : "master",
-        "revision" : "4c941bc19c5907e12c8aeadd61dc7bdf1eaf7671"
-      }
-    },
     {
       "identity" : "appruntime",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/PureSwift/AppRuntime.git",
       "state" : {
         "branch" : "master",
-        "revision" : "38d1212ea8337912ed6c1dd90fe68451f19353dd"
+        "revision" : "139919ea707f4a1c01d542a27440ca97c4c6bfa0"
       }
     },
     {
@@ -34,7 +25,7 @@
       "location" : "https://github.com/PureSwift/Cacao.git",
       "state" : {
         "branch" : "develop",
-        "revision" : "296dce6bc3eab21453f2f6224717fce83230937e"
+        "revision" : "da069f6c93e4e22e06bdd2154ef92ac63e1901d3"
       }
     },
     {
@@ -42,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/PureSwift/Cairo.git",
       "state" : {
-        "branch" : "master",
-        "revision" : "af9fa9d203b0598d9a4697a05ba868bf87424d32"
+        "revision" : "10f92a4d1cd9c47a5eba39743907f4ec9381ea01",
+        "version" : "1.4.0"
       }
     },
     {
@@ -51,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/PureSwift/CoreModel.git",
       "state" : {
-        "revision" : "456c3e1daa14f5fc719ca48f26ed75e0f1378ca4",
-        "version" : "2.11.1"
+        "revision" : "944c938874689c5ae43a5e4c2e685993a72dc099",
+        "version" : "2.11.2"
       }
     },
     {
@@ -69,35 +60,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/PureSwift/FontConfig.git",
       "state" : {
-        "branch" : "master",
-        "revision" : "02b7b628cfff1406731dde5e912e020f0f6f00c1"
-      }
-    },
-    {
-      "identity" : "javalang",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/PureSwift/JavaLang.git",
-      "state" : {
-        "branch" : "master",
-        "revision" : "1b7320afd8d40a669422ee61d5335ae6d647dce5"
-      }
-    },
-    {
-      "identity" : "javascriptkit",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swiftwasm/JavaScriptKit.git",
-      "state" : {
-        "revision" : "3f1087cef530810433807cee73a132546c62dc98",
-        "version" : "0.63.0"
-      }
-    },
-    {
-      "identity" : "kotlin",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/PureSwift/Kotlin.git",
-      "state" : {
-        "branch" : "master",
-        "revision" : "88a9bb94d156ef95d177bc6a65580dfacdda4b13"
+        "revision" : "02b7b628cfff1406731dde5e912e020f0f6f00c1",
+        "version" : "2.0.0"
       }
     },
     {
@@ -106,7 +70,7 @@
       "location" : "https://github.com/PureSwift/SDL.git",
       "state" : {
         "branch" : "master",
-        "revision" : "8db56f62419a599af82418b60af336761afa5fe3"
+        "revision" : "b9dba266196e51fbbc1d7adabf541f465b18cd4c"
       }
     },
     {
@@ -114,8 +78,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/PureSwift/Silica.git",
       "state" : {
-        "branch" : "master",
-        "revision" : "42821487273805bfa879e2fcbffec57f059622b9"
+        "revision" : "b4d06c44327fd4672d68f17705ee53db3157389f",
+        "version" : "3.1.0"
       }
     },
     {
@@ -123,80 +87,26 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/PureSwift/Socket.git",
       "state" : {
-        "branch" : "main",
-        "revision" : "5f74e4d29c614911dcba497cc049e0c7a05a198d"
-      }
-    },
-    {
-      "identity" : "swift-android-native",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swift-android-sdk/swift-android-native.git",
-      "state" : {
-        "revision" : "5f71c1584b3cbe3842d335ebb4d7b545205d9945",
-        "version" : "2.1.0"
+        "revision" : "5f74e4d29c614911dcba497cc049e0c7a05a198d",
+        "version" : "0.7.0"
       }
     },
     {
       "identity" : "swift-argument-parser",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-argument-parser",
+      "location" : "https://github.com/apple/swift-argument-parser.git",
       "state" : {
         "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
         "version" : "1.8.2"
       }
     },
     {
-      "identity" : "swift-binding-generator-core",
+      "identity" : "swift-freetype",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swiftlang/swift-binding-generator-core",
+      "location" : "https://github.com/PureSwift/swift-freetype.git",
       "state" : {
-        "branch" : "main",
-        "revision" : "98dcc1fada85e99d309fce27530ce7449998c008"
-      }
-    },
-    {
-      "identity" : "swift-collections",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-collections",
-      "state" : {
-        "revision" : "a0cb0954ecb21e4e31b0070e6ed5674e8556685a",
-        "version" : "1.6.0"
-      }
-    },
-    {
-      "identity" : "swift-java",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swiftlang/swift-java.git",
-      "state" : {
-        "branch" : "main",
-        "revision" : "e887cb5ff6fe6066608c3f62e0451a44fdbf0123"
-      }
-    },
-    {
-      "identity" : "swift-java-jni-core",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swiftlang/swift-java-jni-core",
-      "state" : {
-        "branch" : "main",
-        "revision" : "b440a0be98381550cf189c903782e817619ffa05"
-      }
-    },
-    {
-      "identity" : "swift-log",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-log",
-      "state" : {
-        "revision" : "c7413d967b97aae67c46452bf7645bdb7b200e8e",
-        "version" : "1.17.2"
-      }
-    },
-    {
-      "identity" : "swift-subprocess",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swiftlang/swift-subprocess.git",
-      "state" : {
-        "revision" : "13d087685b95d64d6aac9b94500d347bbe84c39b",
-        "version" : "0.4.0"
+        "revision" : "971f6dc9f6041508f406cc3cff1f10edd7767e69",
+        "version" : "0.1.1"
       }
     },
     {
@@ -204,8 +114,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/swiftlang/swift-syntax.git",
       "state" : {
-        "revision" : "79e4b74a295b6eb74a8b585e3a39d29e70c1dbd1",
-        "version" : "603.0.2"
+        "revision" : "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf",
+        "version" : "604.0.0"
       }
     },
     {
@@ -223,7 +133,7 @@
       "location" : "https://github.com/PureSwift/WebKit.git",
       "state" : {
         "branch" : "master",
-        "revision" : "76c5e41d9e53378c7c6659c6a7f72fa73df1f5c6"
+        "revision" : "5464f5c80f9ac079bfccb467101b7704bc780b9d"
       }
     }
   ],
