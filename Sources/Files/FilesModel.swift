@@ -14,6 +14,10 @@ enum Place: Hashable {
     case folder(URL)
     case trash
     case starred
+
+    /// A disk that isn't mounted, by its identity: a row of the sidebar
+    /// with nothing to show yet.
+    case disk(String)
 }
 
 /// The items cut or copied, waiting to be pasted.
