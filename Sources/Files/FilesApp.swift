@@ -176,6 +176,9 @@ public struct BrowserView: View {
                         TrashView()
                     case .starred:
                         StarredView(path: $path)
+                    default:
+                        // A place with nothing to browse.
+                        EmptyView()
                     }
                 }
         }
@@ -281,27 +284,34 @@ struct PlaceRow: View {
 
     let detail: String?
 
-    let place: Place
+    /// Where a tap goes, or nowhere for a row something else acts on.
+    var place: Place? = nil
 
     var body: some View {
-        NavigationLink(value: place) {
-            HStack(spacing: 12) {
-                Image(systemName: symbolName)
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 24)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(name)
+        if let place {
+            NavigationLink(value: place) { label }
+        } else {
+            label
+        }
+    }
+
+    private var label: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbolName)
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name)
+                    .lineLimit(1)
+                if let detail {
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(Color.secondary)
                         .lineLimit(1)
-                    if let detail {
-                        Text(detail)
-                            .font(.caption)
-                            .foregroundStyle(Color.secondary)
-                            .lineLimit(1)
-                    }
                 }
             }
-            .frame(minHeight: Metrics.minimumTarget - 16)
         }
+        .frame(minHeight: Metrics.minimumTarget - 16)
     }
 }
 
