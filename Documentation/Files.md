@@ -26,7 +26,7 @@ What the file manager does beside what GNOME Files does, feature by feature. The
 | GNOME Files | Here | Tried |
 | --- | --- | --- |
 | Open folders in place | Done | Cacao, iOS |
-| Sidebar of places | Done: Home and the `xdg-user-dirs` folders, Computer, Starred, Trash, beside the folder in a split view, and a screen of its own at a phone's width. The place shown is marked in it | Cacao, under the desktop's compositor, at a desktop's width; a phone's width not tried since the split view |
+| Sidebar of places | Done: Home and the `xdg-user-dirs` folders, Computer, Starred, Trash, beside the folder in a split view, and a screen of its own at a phone's width. The place shown is marked in it | Cacao, under the desktop's compositor, at a desktop's width; at a phone's width only that the folder shows with a way back to the places |
 | Path bar, each folder a way up | Done; it doesn't scroll to its end in a deep folder | Cacao, iOS |
 | Bookmarks: add, remove, rename | Done, in the file GTK's file choosers read | Read on Debian; adding not tried by hand |
 | Starred | Done, in a file of the app's own; GNOME keeps its stars in Tracker, so the two don't share | Not by hand |
