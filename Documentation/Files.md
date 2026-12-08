@@ -47,7 +47,7 @@ What the file manager does beside what GNOME Files does, feature by feature. The
 | Reverse the order | Done | Not by hand |
 | Folders before files, or mixed | Done | Not by hand |
 | Show hidden files | Done | iOS |
-| Thumbnails | Partly: a symbol for each kind, no pictures of the contents | |
+| Thumbnails | Partly: a picture file shows its picture, read from the file when it is one Cacao decodes (PNG, under 8 MB) and otherwise from the desktop's thumbnail cache (`~/.cache/thumbnails`, by the freedesktop naming) when another program has left one there. Files writes no thumbnails of its own, so a JPEG or a video nothing has thumbnailed keeps its symbol | Cacao, under the desktop's compositor |
 | List columns to choose | Missing: rows show size and date only | |
 | Grid captions and zoom | Missing | |
 | Expandable folders in the list | Missing | |
@@ -193,6 +193,6 @@ Files is the desktop portal's file chooser: xdg-desktop-portal hands it every ap
 ## What it would take to close the gaps
 
 1. **Operations off the main thread**, with progress, cancel and the conflict dialog. This is the largest gap in daily use.
-2. **Cacao work**: drag and drop, a file clipboard, keyboard shortcuts for the menus, multiple windows, and pictures from files for thumbnails.
+2. **Cacao work**: drag and drop, a file clipboard, keyboard shortcuts for the menus, multiple windows, and decoding pictures other than PNG, for thumbnails Files can make itself.
 3. **Launch services** (phase A item 5 of the plan): open with, default programs, and what replaces `xdg-open`.
 4. **Recent files** and remembered preferences: small, with no dependencies.
