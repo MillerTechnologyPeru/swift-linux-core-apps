@@ -75,6 +75,13 @@ final class VolumesModel: ObservableObject {
     }
 }
 
+extension DiskVolume {
+
+    /// Where the disk is mounted, or the disk itself while it isn't: what
+    /// the sidebar's list chooses its row by.
+    var place: Place { mountURL.map { .folder($0) } ?? .disk(id) }
+}
+
 /// A volume in the sidebar: mounted, it opens, with a button to eject it;
 /// not mounted, a tap mounts it first.
 struct VolumeRow: View {
@@ -91,8 +98,8 @@ struct VolumeRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if let url = volume.mountURL {
-                PlaceRow(name: volume.name, symbolName: symbolName, detail: detail, place: .folder(url))
+            if volume.mountURL != nil {
+                PlaceRow(name: volume.name, symbolName: symbolName, detail: detail)
             } else {
                 Button {
                     act { open(try await model.mount(volume)) }
