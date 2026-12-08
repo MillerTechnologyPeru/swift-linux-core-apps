@@ -17,18 +17,15 @@ public struct FilesApp: App {
 
     public init() { }
 
-    /// A folder named on the command line, which the app opens at: how
-    /// another program shows a folder in the file manager.
-    private static var folderArgument: URL? {
-        guard let argument = CommandLine.arguments.dropFirst().first(where: { !$0.hasPrefix("-") }) else {
-            return nil
+    /// What the command line asks to be shown at first: a folder, or the
+    /// trash with `--trash` or `trash:///`. It's how another program shows
+    /// one in the file manager, as the dock does the trash.
+    private static var launchPath: [Place] {
+        switch LaunchTarget(arguments: Array(CommandLine.arguments.dropFirst())) {
+        case let .folder(url): [.folder(url)]
+        case .trash: [.trash]
+        case nil: []
         }
-        let url = URL(fileURLWithPath: argument, isDirectory: true).standardizedFileURL
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
-            return nil
-        }
-        return url
     }
 
     /// The window group of browsing windows, which the desktop opens
@@ -73,7 +70,7 @@ public struct FilesApp: App {
         }
         // On a desktop the window opens at a phone's size.
         WindowGroup("Files", id: Self.browserID, for: URL.self) { $folder in
-            BrowserView(opening: folder ?? Self.folderArgument)
+            BrowserView(path: folder.map { [.folder($0)] } ?? Self.launchPath)
         }
         .defaultSize(width: Metrics.phoneSize.width, height: Metrics.phoneSize.height)
         // The desktop shows the file chooser's dialogs too.
@@ -83,12 +80,12 @@ public struct FilesApp: App {
         #elseif os(macOS)
         // On a desktop the window opens at a phone's size.
         WindowGroup("Files") {
-            BrowserView(opening: Self.folderArgument)
+            BrowserView(path: Self.launchPath)
         }
         .defaultSize(width: Metrics.phoneSize.width, height: Metrics.phoneSize.height)
         #else
         WindowGroup {
-            BrowserView(opening: Self.folderArgument)
+            BrowserView(path: Self.launchPath)
         }
         #endif
     }
@@ -158,8 +155,13 @@ public struct BrowserView: View {
 
     /// - Parameter folder: A folder to show at first, over the locations.
     public init(opening folder: URL? = nil, locations: [Location] = Location.standard()) {
+        self.init(path: folder.map { [.folder($0)] } ?? [], locations: locations)
+    }
+
+    /// - Parameter path: What to show at first, over the locations.
+    init(path: [Place], locations: [Location] = Location.standard()) {
         self.locations = locations
-        self._path = State(initialValue: folder.map { [.folder($0)] } ?? [])
+        self._path = State(initialValue: path)
     }
 
     public var body: some View {

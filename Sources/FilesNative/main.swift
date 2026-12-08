@@ -8,6 +8,11 @@
 //     swift run --traits Native files [folder]
 //     swift run --traits Apple files [folder]
 //
+// With `--trash`, or `trash:///` in the folder's place, it opens at the
+// trash, which is how the dock shows it:
+//
+//     files --trash
+//
 // On Cacao it also draws the desktop, as the session starts it: the
 // wallpaper and the Desktop folder's icons, in the background layer of the
 // screen. A PNG named with `--wallpaper` is drawn instead of the one chosen
