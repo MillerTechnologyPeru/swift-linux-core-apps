@@ -78,7 +78,7 @@ if(COREAPPS_BUILD_FILES)
 
   coreapps_add_module(Files)
   target_link_libraries(Files PUBLIC
-    AppUI CoreAppsUI FilesCore FilesPortal FilesVolumes CacaoHost)
+    AppUI CoreAppsUI FilesCore FilesPortal FilesVolumes CacaoHost CacaoIconTheme)
 
   coreapps_add_app(
     ID org.pureswift.files
