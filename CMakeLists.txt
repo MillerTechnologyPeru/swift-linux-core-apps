@@ -1,4 +1,4 @@
-# Builds the native apps, Files and Settings, as programs on Cacao for a
+# Builds the native apps, Calculator, Files and Settings, as programs on Cacao for a
 # system image (Buildroot and the like), and installs each as an AppRuntime app
 # bundle of format version 1:
 #
@@ -21,6 +21,7 @@ endif()
 project(CoreApps
   LANGUAGES Swift)
 
+option(COREAPPS_BUILD_CALCULATOR "Build Calculator" ON)
 option(COREAPPS_BUILD_FILES "Build Files" ON)
 option(COREAPPS_BUILD_SETTINGS "Build Settings" ON)
 set(COREAPPS_VERSION "0.1" CACHE STRING "The apps' version, in their manifests")
@@ -48,6 +49,21 @@ target_link_libraries(AppUI PUBLIC Cacao CacaoSDL)
 
 coreapps_add_module(CoreAppsUI)
 target_link_libraries(CoreAppsUI PUBLIC AppUI)
+
+if(COREAPPS_BUILD_CALCULATOR)
+  coreapps_add_module(CalculatorCore)
+
+  coreapps_add_module(Calculator)
+  target_link_libraries(Calculator PUBLIC AppUI CoreAppsUI CalculatorCore)
+
+  coreapps_add_app(
+    ID org.pureswift.calculator
+    NAME Calculator
+    DESCRIPTION "Add, subtract, multiply and divide"
+    EXECUTABLE calculator
+    MODULE Calculator
+    SOURCE Sources/CalculatorNative/main.swift)
+endif()
 
 if(COREAPPS_BUILD_FILES)
   coreapps_add_module(FilesCore)
