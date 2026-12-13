@@ -17,13 +17,15 @@ public struct FilesApp: App {
 
     public init() { }
 
-    /// What the command line asks to be shown at first: a folder, or the
-    /// trash with `--trash` or `trash:///`. It's how another program shows
-    /// one in the file manager, as the dock does the trash.
+    /// What the command line asks to be shown at first: a folder, the
+    /// trash with `--trash` or `trash:///`, or the apps with
+    /// `--applications` or `applications:///`. It's how another program
+    /// shows one in the file manager, as the dock does the trash.
     private static var launchPath: [Place] {
         switch LaunchTarget(arguments: Array(CommandLine.arguments.dropFirst())) {
         case let .folder(url): [.folder(url)]
         case .trash: [.trash]
+        case .applications: [.applications]
         case nil: []
         }
     }
@@ -227,6 +229,8 @@ public struct BrowserView: View {
             TrashView()
         case .starred:
             StarredView(path: $path)
+        case .applications:
+            ApplicationsView(path: $path)
         case .disk:
             EmptyState("Not Mounted", message: "Mount the volume to see what's in it.")
         }
@@ -289,9 +293,13 @@ public struct BrowserView: View {
         }
     }
 
-    /// The locations, then the lists that aren't folders.
+    /// The locations, then the lists that aren't folders: the apps, starred
+    /// items and the trash.
     private var standardPlaces: [(name: String, symbolName: String, place: Place)] {
         var places = locations.map { (name: $0.name, symbolName: $0.symbolName, place: Place.folder($0.url)) }
+        if model.showsApplications {
+            places.append((name: "Applications", symbolName: "square.grid.2x2", place: .applications))
+        }
         places.append((name: "Starred", symbolName: "star", place: .starred))
         if model.showsTrash {
             places.append((name: "Trash", symbolName: "trash", place: .trash))
