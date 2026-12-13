@@ -48,8 +48,8 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
     /// sidebar has the shape it will, and say they aren't here yet.
     public var isAvailable: Bool {
         switch self {
-        case .wifi, .bluetooth, .power, .appearance: true
-        case .displays, .sound, .defaultApps, .about: false
+        case .wifi, .bluetooth, .power, .appearance, .about: true
+        case .displays, .sound, .defaultApps: false
         }
     }
 
@@ -59,8 +59,7 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
         case .displays: "arranging screens through the window server"
         case .sound: "choosing outputs and inputs through PipeWire"
         case .defaultApps: "choosing apps for files and links through launch services"
-        case .about: "the device and system, from os-release and the hardware"
-        case .wifi, .bluetooth, .power, .appearance: nil
+        case .wifi, .bluetooth, .power, .appearance, .about: nil
         }
     }
 
