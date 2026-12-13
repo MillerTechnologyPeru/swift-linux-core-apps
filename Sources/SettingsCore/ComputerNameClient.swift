@@ -4,6 +4,9 @@
 //
 
 import Foundation
+#if canImport(DBus)
+import DBus
+#endif
 #if canImport(Glibc)
 import Glibc
 #elseif canImport(Musl)
@@ -33,24 +36,50 @@ public enum ComputerNameProblem: Error, Hashable, Sendable, CustomStringConverti
     }
 }
 
-/// Renames the computer: what Settings asks to do it, in one place so
-/// another way can stand in for it.
+/// Where the computer's name is kept and changed: what Settings asks to
+/// rename it, in one place so another way can stand in for it.
 public protocol ComputerRenamer: Sendable {
+
+    /// Whether the computer can be renamed now.
+    func isAvailable() async -> Bool
+
+    /// The name it has given the computer, if any.
+    func name() async -> String?
 
     /// Gives the computer `name`, which is already known to be valid.
     func rename(to name: String) async throws
+}
+
+/// Why the computer wasn't renamed.
+public enum ComputerRenameFailure: Error, Hashable, Sendable, CustomStringConvertible {
+
+    /// There's no system bus to ask.
+    case noBus
+
+    /// The service refused, with its D-Bus error's name and message.
+    case refused(name: String, message: String)
+
+    public var description: String {
+        switch self {
+        case .noBus:
+            "There's no system bus, so the computer can't be renamed."
+        case let .refused(name, message):
+            message.isEmpty ? name : "\(name): \(message)"
+        }
+    }
 }
 
 /// The computer's name for people, "IdeaPad 1 14IAU7" or "My Laptop",
 /// which Bluetooth devices see and the hostname is made from: read, and
 /// changed.
 ///
-/// The system keeps the name in `/run/computer-name`, and renames itself
-/// through `set-computer-name`, which also sets the hostname and the
-/// Bluetooth adapter's name.
+/// systemd's hostname1 on the system bus keeps the name, as its pretty
+/// hostname, and renames the computer. Until it's renamed the name is the
+/// one the system gave it at boot, from the hardware's model, in
+/// `/run/computer-name`, which a rename doesn't change.
 public final class ComputerNameClient: Sendable {
 
-    /// The longest name the system takes.
+    /// The longest name taken.
     public static let maximumLength = 63
 
     public static let nameFile = URL(fileURLWithPath: "/run/computer-name")
@@ -59,21 +88,25 @@ public final class ComputerNameClient: Sendable {
 
     let renamer: any ComputerRenamer
 
-    public init(nameFile: URL = ComputerNameClient.nameFile, renamer: any ComputerRenamer = HelperRenamer()) {
+    public init(nameFile: URL = ComputerNameClient.nameFile, renamer: any ComputerRenamer = HostnameRenamer()) {
         self.nameFile = nameFile
         self.renamer = renamer
     }
 
     /// Whether the computer can be renamed here.
-    public var canRename: Bool {
-        (renamer as? HelperRenamer)?.isInstalled ?? true
+    public func canRename() async -> Bool {
+        await renamer.isAvailable()
     }
 
     // MARK: Reading
 
-    /// The name now: the system's, or the hostname when it keeps none.
-    public func read() -> String {
-        Self.read(nameFile) ?? Self.hostname() ?? ""
+    /// The name now: the one it was renamed to, or the one the system gave
+    /// it at boot, or else its hostname.
+    public func read() async -> String {
+        if let name = await renamer.name(), !name.isEmpty {
+            return name
+        }
+        return Self.read(nameFile) ?? Self.hostname() ?? ""
     }
 
     /// A name file's first line, without the blanks around it; `nil` when
@@ -95,6 +128,36 @@ public final class ComputerNameClient: Sendable {
         guard gethostname(&buffer, buffer.count - 1) == 0 else { return nil }
         let name = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
         return name.isEmpty ? nil : name
+    }
+
+    /// The hostname made of a name, as the system makes it at boot:
+    /// lowercase ASCII letters and digits, each run of anything else one
+    /// hyphen, none at either end, and at most 63 characters. "Someone’s
+    /// Laptop" is "someone-s-laptop". Empty for a name with no ASCII
+    /// letters or digits.
+    public static func hostname(for name: String) -> String {
+        var hostname = ""
+        for byte in name.utf8 {
+            switch byte {
+            case UInt8(ascii: "a") ... UInt8(ascii: "z"), UInt8(ascii: "0") ... UInt8(ascii: "9"):
+                hostname.unicodeScalars.append(Unicode.Scalar(byte))
+            case UInt8(ascii: "A") ... UInt8(ascii: "Z"):
+                hostname.unicodeScalars.append(Unicode.Scalar(byte + 32))
+            default:
+                if !hostname.hasSuffix("-") {
+                    hostname.append("-")
+                }
+            }
+        }
+        var trimmed = Substring(hostname)
+        while trimmed.hasPrefix("-") {
+            trimmed = trimmed.dropFirst()
+        }
+        trimmed = trimmed.prefix(63)
+        while trimmed.hasSuffix("-") {
+            trimmed = trimmed.dropLast()
+        }
+        return String(trimmed)
     }
 
     // MARK: Renaming
@@ -123,79 +186,94 @@ public final class ComputerNameClient: Sendable {
     }
 }
 
-/// Renaming through the system's helper, which the desktop's user may run
-/// through `sudo` without a password.
-public struct HelperRenamer: ComputerRenamer {
+/// Renaming through hostname1 on the system bus: the name is its pretty
+/// hostname, and the hostname, static and transient, is made of it.
+/// polkit lets the desktop's user do it without being asked.
+public struct HostnameRenamer: ComputerRenamer {
 
-    /// Why the helper didn't rename the computer.
-    public enum Failure: Error, Hashable, Sendable, CustomStringConvertible {
+    /// The bus to use; the system bus when `nil`.
+    public let address: String?
 
-        /// It couldn't be started.
-        case notRun
+    public init(address: String? = nil) {
+        self.address = address
+    }
 
-        /// It ran and refused, saying why.
-        case refused(status: Int32, message: String)
+    #if canImport(DBus)
 
-        public var description: String {
-            switch self {
-            case .notRun:
-                return "The renaming helper couldn't be run."
-            case let .refused(status, message):
-                return message.isEmpty ? "The renaming helper failed with status \(status)." : message
-            }
+    public func isAvailable() async -> Bool {
+        (try? await withConnection { try await $0.nameHasOwner(SystemBus.hostnameName) }) ?? false
+    }
+
+    public func name() async -> String? {
+        try? await withConnection { connection in
+            try await connection.getProperty(
+                destination: SystemBus.hostnameName,
+                path: SystemBus.hostnamePath,
+                interface: SystemBus.hostnameInterface,
+                name: "PrettyHostname"
+            ).stringValue
         }
-    }
-
-    /// The program and arguments run, the name after them.
-    public let command: [String]
-
-    public init(command: [String] = ["/usr/bin/sudo", "-n", "/usr/bin/set-computer-name"]) {
-        self.command = command
-    }
-
-    /// Whether the helper is there to run.
-    public var isInstalled: Bool {
-        command.allSatisfy { !$0.hasPrefix("/") || FileManager.default.isExecutableFile(atPath: $0) }
     }
 
     public func rename(to name: String) async throws {
-        #if os(Linux) || os(macOS)
-        let command = command
-        // The name is one argument; no shell sees it.
-        let result: Result<Void, Failure> = await withCheckedContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(returning: Self.run(command + [name]))
+        try await withConnection { connection in
+            do {
+                try await Self.set("SetPrettyHostname", name, on: connection)
+                // A name of only symbols, or in another script, makes no
+                // hostname; the hostname stays as it is.
+                let hostname = ComputerNameClient.hostname(for: name)
+                if !hostname.isEmpty {
+                    try await Self.set("SetStaticHostname", hostname, on: connection)
+                    try await Self.set("SetHostname", hostname, on: connection)
+                }
+            } catch let error as DBusError {
+                throw ComputerRenameFailure.refused(name: error.name.rawValue, message: error.message)
             }
         }
-        try result.get()
-        #else
-        throw Failure.notRun
-        #endif
     }
 
-    #if os(Linux) || os(macOS)
-    private static func run(_ arguments: [String]) -> Result<Void, Failure> {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: arguments[0])
-        process.arguments = Array(arguments.dropFirst())
-        process.standardInput = FileHandle.nullDevice
-        process.standardOutput = FileHandle.nullDevice
-        let errors = Pipe()
-        process.standardError = errors
-        do {
-            try process.run()
-        } catch {
-            return .failure(.notRun)
-        }
-        let message = errors.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationReason == .exit, process.terminationStatus == 0 else {
-            return .failure(.refused(
-                status: process.terminationStatus,
-                message: String(decoding: message, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            ))
-        }
-        return .success(())
+    /// Calls one of hostname1's setters, without asking for a password.
+    private static func set(_ method: String, _ value: String, on connection: DBusConnection) async throws {
+        try await connection.callMethod(
+            destination: SystemBus.hostnameName,
+            path: SystemBus.hostnamePath,
+            interface: SystemBus.hostnameInterface,
+            method: DBusMember(rawValue: method)!,
+            arguments: [.string(value), .boolean(false)]
+        )
     }
+
+    private func withConnection<T>(_ body: (DBusConnection) async throws -> T) async throws -> T {
+        let connection: DBusConnection
+        do {
+            connection = try await SystemBusConnection.connect(address: address)
+        } catch {
+            throw ComputerRenameFailure.noBus
+        }
+        do {
+            let result = try await body(connection)
+            await connection.close()
+            return result
+        } catch {
+            await connection.close()
+            throw error
+        }
+    }
+
+    #else
+
+    /// This platform has no D-Bus, so there's nothing to ask.
+    public func isAvailable() async -> Bool {
+        false
+    }
+
+    public func name() async -> String? {
+        nil
+    }
+
+    public func rename(to name: String) async throws {
+        throw ComputerRenameFailure.noBus
+    }
+
     #endif
 }
