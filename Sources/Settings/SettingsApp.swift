@@ -43,6 +43,8 @@ struct SettingsView: View {
 
     @State private var power = PowerModel()
 
+    @State private var about = AboutModel()
+
     var body: some View {
         NavigationSplitView {
             List {
@@ -50,7 +52,7 @@ struct SettingsView: View {
                     Section(group.title) {
                         ForEach(group.panes) { pane in
                             NavigationLink {
-                                PaneView(pane: pane, model: model, wifi: wifi, bluetooth: bluetooth, power: power)
+                                PaneView(pane: pane, model: model, wifi: wifi, bluetooth: bluetooth, power: power, about: about)
                             } label: {
                                 Label(pane.title, systemImage: pane.symbolName)
                                     .frame(minHeight: Metrics.minimumTarget)
@@ -62,7 +64,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
         } detail: {
-            PaneView(pane: .appearance, model: model, wifi: wifi, bluetooth: bluetooth, power: power)
+            PaneView(pane: .appearance, model: model, wifi: wifi, bluetooth: bluetooth, power: power, about: about)
         }
         .task {
             await model.start()
@@ -92,6 +94,8 @@ struct PaneView: View {
 
     let power: PowerModel
 
+    let about: AboutModel
+
     var body: some View {
         switch pane {
         case .wifi:
@@ -102,7 +106,9 @@ struct PaneView: View {
             PowerView(model: power, settings: model)
         case .appearance:
             AppearanceView(model: model)
-        case .displays, .sound, .defaultApps, .about:
+        case .about:
+            AboutView(model: about)
+        case .displays, .sound, .defaultApps:
             EmptyState(
                 "Not Here Yet",
                 message: pane.plannedService.map { "\(pane.title) will come with \($0)." }
