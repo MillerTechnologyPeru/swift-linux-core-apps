@@ -30,20 +30,17 @@ final class AboutModel {
 
     @ObservationIgnored private var hasStarted = false
 
-    var canRename: Bool {
-        client.canRename
-    }
+    /// Whether hostname1 is there to rename the computer.
+    private(set) var canRename = false
 
     /// Reads the name and the computer. Once.
     func start() async {
         guard !hasStarted else { return }
         hasStarted = true
-        let client = client
-        let (name, computer) = await Task.detached(priority: .utility) {
-            (client.read(), ComputerDescription.read())
-        }.value
-        self.name = name
-        self.computer = computer
+        async let computer = Task.detached(priority: .utility) { ComputerDescription.read() }.value
+        canRename = await client.canRename()
+        name = await client.read()
+        self.computer = await computer
     }
 
     /// Renames the computer, unless the name is the one it has or one it
@@ -61,6 +58,7 @@ final class AboutModel {
         Task {
             do {
                 try await client.rename(to: newName)
+                name = await client.read()
             } catch {
                 name = old
                 problem = "The computer couldn't be renamed: \(error)"
