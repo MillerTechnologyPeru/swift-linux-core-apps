@@ -38,4 +38,10 @@ import Testing
     @Test func somethingInTheTrashIsNotTheTrash() {
         #expect(target(["trash:///report.txt"]) == nil)
     }
+
+    @Test func theAppsAreOpened() {
+        #expect(target(["--applications"]) == .applications)
+        #expect(target(["applications:///"]) == .applications)
+        #expect(target(["applications:///org.gnome.Calculator.desktop"]) == nil)
+    }
 }

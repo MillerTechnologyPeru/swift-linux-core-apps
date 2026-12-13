@@ -190,6 +190,23 @@ Files is the desktop portal's file chooser: xdg-desktop-portal hands it every ap
 | Single or double click | Missing; a tap opens, as on a phone | |
 | Captions, thumbnails, columns | Missing | |
 
+## Applications
+
+Planned on 2026-12-13, alongside the shell's app grid (swift-linux-shell, `Documentation/Plan.md`, "All apps"). GNOME Files has no such place; this is the Finder's Applications folder, made from desktop entries.
+
+- **`FilesCore/Applications.swift`.** A small desktop-entry reader, since core-apps doesn't depend on the shell: the same folders as the shell's `AppCatalog` (`XDG_DATA_HOME`, then `XDG_DATA_DIRS`, the first entry of an ID winning), the same rules for what's shown (`NoDisplay`, `Hidden`, `OnlyShowIn`/`NotShowIn` against `Cacao`, `TryExec`), and the same `Exec` splitting. Each app says where it came from: the system (`/usr/share`), the user (`~/.local/share`), Flatpak (its exports) or an AppRuntime bundle (`/var/lib/linux-app/.exports/share`). Launching follows the shell: a `Terminal=true` entry runs in the first of `FileOpener.terminals`.
+- **`FilesCore/FolderWatcher.swift`.** inotify, as the shell's catalog watches: a folder not there yet through its nearest parent, and a reload 300 ms after the last change. It keeps Applications current; the folder views could use it later.
+- **The place.** `Place.applications`, "Applications" (`square.grid.2x2`) in the sidebar after the home folders and before Starred. `LaunchTarget` takes `--applications` and `applications:///`, as it takes the trash, so `files --applications` opens it. Not in the Open and Save dialogs.
+- **`ApplicationsView`.** The folder's grid and list, with icons from the icon theme, and Files' search field. Double-click or Return opens the app. Its menu: Open, Show in Enclosing Folder (the entry's file), and Get Info (name, command, source, file). Move to Trash only for an entry in `~/.local/share/applications`; the system's aren't removed here, and Flatpak apps are removed with `flatpak` or a store.
+- **`/data/apps`** stays a folder, where Files shows each bundle by its app's name and starts it when opened. Applications is the complete list; the folder has no sidebar row of its own.
+- **Tests (FilesCoreTests).** The reader, the order of folders and duplicate IDs, the launch target, and the watcher, a folder reached through a symlink included.
+
+State on 2026-12-13: written, and tried in a headless Cacao session with `files --applications`.
+
+- **Written.** `Applications`, `FolderWatcher` and the place, as planned. Icons are PNGs from the theme, or SVGs drawn to PNGs through gdk-pixbuf where it's installed, as the shell draws them (`RenderedIcons`); an app with neither shows the grid symbol.
+- **Different from the plan.** An app opens with a click, as a file does in Files' folders, rather than a double click. Get Info is its own sheet, not the file's properties.
+
+
 ## What it would take to close the gaps
 
 1. **Operations off the main thread**, with progress, cancel and the conflict dialog. This is the largest gap in daily use.

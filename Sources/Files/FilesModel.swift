@@ -15,6 +15,9 @@ enum Place: Hashable {
     case trash
     case starred
 
+    /// Every installed app, from the desktop entries.
+    case applications
+
     /// A disk that isn't mounted, by its identity: a row of the sidebar
     /// with nothing to show yet.
     case disk(String)
@@ -54,6 +57,15 @@ final class FilesModel: ObservableObject {
     let starred = Starred.user()
 
     let folders = UserFolders()
+
+    /// Whether the installed apps are listed: desktop entries are Linux's.
+    var showsApplications: Bool {
+        #if os(Linux)
+        true
+        #else
+        false
+        #endif
+    }
 
     /// Whether the trash can be looked into: the system's on macOS can't.
     var showsTrash: Bool {
