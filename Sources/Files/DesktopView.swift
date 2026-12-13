@@ -315,7 +315,7 @@ struct DesktopIcon: View {
                 .frame(width: 56, height: 50)
                 .background(isSelected ? Color.black.opacity(0.25) : Color.clear)
                 .cornerRadius(8)
-            Text(item.name)
+            Text(item.displayName)
                 .font(.caption)
                 .foregroundStyle(Color.white)
                 .lineLimit(2)
