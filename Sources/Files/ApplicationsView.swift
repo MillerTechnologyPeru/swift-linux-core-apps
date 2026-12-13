@@ -9,6 +9,9 @@ import AppUI
 import CoreAppsUI
 import FilesCore
 import Foundation
+#if Native
+import CacaoIconTheme
+#endif
 #if canImport(UIKit)
 import UIKit
 #elseif canImport(AppKit)
@@ -60,13 +63,49 @@ final class ApplicationsModel: ObservableObject {
         icons[key] = .some(nil)
         Task {
             let data = await Task.detached(priority: .utility) {
-                Applications.iconData(named: name, size: size)
+                Self.iconData(named: name, size: size)
             }.value
             guard let image = data.flatMap(Self.decode) else { return }
             icons[key] = image
             iconsLoaded += 1
         }
         return nil
+    }
+
+    /// The desktop's theme, then GNOME's for what it doesn't have, each
+    /// with the themes it inherits and hicolor after.
+    #if Native
+    nonisolated private static let themes: [IconTheme] = {
+        let name = Applications.iconThemeName()
+        return [IconTheme(name: name)] + (name == "Adwaita" ? [] : [IconTheme(name: "Adwaita")])
+    }()
+    #endif
+
+    /// An icon as a PNG's contents, near a size in pixels, as the Cacao
+    /// shell finds one: a PNG anywhere in the themes, `pixmaps` included,
+    /// before an SVG, which is drawn where gdk-pixbuf can draw it.
+    nonisolated private static func iconData(named name: String, size: Int) -> Data? {
+        #if Native
+        for fallbacks in [false, true] {
+            for theme in themes {
+                if let icon = theme.icon(named: name, size: size, fallbacks: fallbacks),
+                   let data = FileManager.default.contents(atPath: icon.path) {
+                    return data
+                }
+            }
+        }
+        for fallbacks in [false, true] {
+            for theme in themes {
+                if let vector = theme.icon(named: name, size: size, formats: [.svg], fallbacks: fallbacks),
+                   let png = RenderedIcons.png(ofSVG: vector.path, pixels: size) {
+                    return png
+                }
+            }
+        }
+        return nil
+        #else
+        return nil
+        #endif
     }
 
     private static func decode(_ data: Data) -> Image? {
