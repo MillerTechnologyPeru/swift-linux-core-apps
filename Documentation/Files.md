@@ -201,6 +201,11 @@ Planned on 2026-12-13, alongside the shell's app grid (swift-linux-shell, `Docum
 - **`/data/apps`** stays a folder, where Files shows each bundle by its app's name and starts it when opened. Applications is the complete list; the folder has no sidebar row of its own.
 - **Tests (FilesCoreTests).** The reader, the order of folders and duplicate IDs, the launch target, and the watcher, a folder reached through a symlink included.
 
+State on 2026-12-13: written, and tried in a headless Cacao session with `files --applications`.
+
+- **Written.** `Applications`, `FolderWatcher` and the place, as planned. Icons are PNGs from the theme, or SVGs drawn to PNGs through gdk-pixbuf where it's installed, as the shell draws them (`RenderedIcons`); an app with neither shows the grid symbol.
+- **Different from the plan.** An app opens with a click, as a file does in Files' folders, rather than a double click. Get Info is its own sheet, not the file's properties.
+
 
 ## What it would take to close the gaps
 
