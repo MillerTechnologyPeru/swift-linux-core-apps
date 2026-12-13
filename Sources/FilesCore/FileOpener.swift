@@ -51,8 +51,15 @@ public enum FileOpener {
         #endif
     }
 
-    /// Opens a file with the program the desktop has for its kind.
+    /// Opens a file with the program the desktop has for its kind, or
+    /// starts the app an app's bundle is.
     public static func open(_ file: URL) throws {
+        #if os(Linux)
+        if let app = AppBundle(url: file) {
+            try app.launch()
+            return
+        }
+        #endif
         #if os(macOS)
         try run(URL(fileURLWithPath: "/usr/bin/open"), [file.path])
         #elseif os(Linux)
