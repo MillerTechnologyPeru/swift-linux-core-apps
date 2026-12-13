@@ -6,6 +6,9 @@
 //  keeps.
 //
 
+#if canImport(DBus)
+import DBus
+#endif
 import Foundation
 import Testing
 @testable import SettingsCore
@@ -28,7 +31,41 @@ import Testing
     #expect(ComputerNameClient.problem(with: "Delete\u{7F}") == .controlCharacter)
 }
 
-@Test func readsTheNameFile() throws {
+/// A stand-in for hostname1 that keeps what it's given.
+private actor StubRenamer: ComputerRenamer {
+
+    var pretty: String?
+
+    var renamed: [String] = []
+
+    init(pretty: String? = nil) {
+        self.pretty = pretty
+    }
+
+    func isAvailable() async -> Bool { true }
+
+    func name() async -> String? { pretty }
+
+    func rename(to name: String) async throws {
+        renamed.append(name)
+        pretty = name
+    }
+}
+
+@Test func makesHostnamesAsTheSystemDoes() {
+    #expect(ComputerNameClient.hostname(for: "Someone's Laptop") == "someone-s-laptop")
+    #expect(ComputerNameClient.hostname(for: "IdeaPad 1 14IAU7") == "ideapad-1-14iau7")
+    #expect(ComputerNameClient.hostname(for: "  --My   Café!! ") == "my-caf")
+    #expect(ComputerNameClient.hostname(for: "Someone’s Mac") == "someone-s-mac")
+    #expect(ComputerNameClient.hostname(for: "☕️ & 🍩") == "")
+    #expect(ComputerNameClient.hostname(for: "日本語") == "")
+    // Cut to 63, then no hyphen left at the end.
+    let long = String(repeating: "a", count: 62) + " b"
+    #expect(ComputerNameClient.hostname(for: long) == String(repeating: "a", count: 62))
+    #expect(ComputerNameClient.hostname(for: String(repeating: "x", count: 70)).count == 63)
+}
+
+@Test func readsTheNameFile() async throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("computer-name-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
@@ -37,7 +74,7 @@ import Testing
     try Data("IdeaPad 1 14IAU7\n".utf8).write(to: file)
     #expect(ComputerNameClient.read(file) == "IdeaPad 1 14IAU7")
     try Data("  Someone’s Laptop  \nignored\n".utf8).write(to: file)
-    #expect(ComputerNameClient(nameFile: file).read() == "Someone’s Laptop")
+    #expect(await ComputerNameClient(nameFile: file, renamer: StubRenamer()).read() == "Someone’s Laptop")
     try Data("\n".utf8).write(to: file)
     #expect(ComputerNameClient.read(file) == nil)
 
@@ -45,55 +82,143 @@ import Testing
     let missing = folder.appendingPathComponent("missing")
     #expect(ComputerNameClient.read(missing) == nil)
     let hostname = try #require(ComputerNameClient.hostname())
-    #expect(ComputerNameClient(nameFile: missing).read() == hostname)
+    #expect(await ComputerNameClient(nameFile: missing, renamer: StubRenamer()).read() == hostname)
 }
 
-#if os(Linux) || os(macOS)
-
-/// A stand-in for the helper: a script that keeps its arguments, or
-/// refuses.
-private func helper(_ body: String, in folder: URL) throws -> URL {
-    let script = folder.appendingPathComponent("helper")
-    try Data("#!/bin/sh\n\(body)\n".utf8).write(to: script)
-    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
-    return script
-}
-
-@Test func renamesThroughTheHelper() async throws {
+@Test func prefersTheNameItWasRenamedTo() async throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("computer-name-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
-    let kept = folder.appendingPathComponent("arguments")
-    let script = try helper("printf '%s|' \"$#\" \"$@\" > '\(kept.path)'", in: folder)
-    let client = ComputerNameClient(renamer: HelperRenamer(command: [script.path]))
-    #expect(client.canRename)
+    let file = folder.appendingPathComponent("computer-name")
+    try Data("IdeaPad 1 14IAU7\n".utf8).write(to: file)
 
-    // One argument, as typed: no shell splits or expands it.
-    try await client.rename(to: "It's \"mine\" $HOME; *")
-    #expect(try String(contentsOf: kept, encoding: .utf8) == "1|It's \"mine\" $HOME; *|")
+    // An empty pretty name is no name.
+    let renamer = StubRenamer(pretty: "")
+    let client = ComputerNameClient(nameFile: file, renamer: renamer)
+    #expect(await client.read() == "IdeaPad 1 14IAU7")
+    try await client.rename(to: "Someone’s Laptop")
+    #expect(await client.read() == "Someone’s Laptop")
+}
 
-    // A name the system wouldn't take isn't sent.
-    try FileManager.default.removeItem(at: kept)
+@Test func sendsOnlyNamesTheSystemTakes() async throws {
+    let renamer = StubRenamer()
+    let client = ComputerNameClient(renamer: renamer)
     await #expect(throws: ComputerNameProblem.empty) {
         try await client.rename(to: "")
     }
-    #expect(!FileManager.default.fileExists(atPath: kept.path))
+    await #expect(throws: ComputerNameProblem.controlCharacter) {
+        try await client.rename(to: "Two\nLines")
+    }
+    try await client.rename(to: "Laptop")
+    #expect(await renamer.renamed == ["Laptop"])
 }
 
-@Test func tellsWhyTheHelperRefused() async throws {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("computer-name-\(UUID().uuidString)")
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: folder) }
-    let script = try helper("echo 'set-computer-name: no' >&2; exit 2", in: folder)
-    let client = ComputerNameClient(renamer: HelperRenamer(command: [script.path]))
-    await #expect(throws: HelperRenamer.Failure.refused(status: 2, message: "set-computer-name: no")) {
-        try await client.rename(to: "Laptop")
+#if canImport(DBus)
+
+/// What the stand-in hostname1 was asked.
+private actor HostnameCalls {
+
+    var calls: [String] = []
+
+    var pretty = ""
+
+    func note(_ call: String) {
+        calls.append(call)
     }
 
-    let missing = ComputerNameClient(renamer: HelperRenamer(command: [folder.appendingPathComponent("missing").path]))
-    #expect(!missing.canRename)
-    await #expect(throws: HelperRenamer.Failure.notRun) {
-        try await missing.rename(to: "Laptop")
+    func setPretty(_ name: String) {
+        pretty = name
+    }
+}
+
+@Suite(.enabled(if: PrivateBus.isAvailable, "Needs dbus-daemon"), .serialized)
+struct HostnameRenamerTests {
+
+    @Test func renamesThroughHostname1() async throws {
+        try await withHostname1 { renamer, calls in
+            #expect(await renamer.isAvailable())
+            #expect(await renamer.name() == "")
+            try await renamer.rename(to: "Someone's Laptop")
+            #expect(await calls.calls == [
+                "SetPrettyHostname Someone's Laptop false",
+                "SetStaticHostname someone-s-laptop false",
+                "SetHostname someone-s-laptop false",
+            ])
+            #expect(await renamer.name() == "Someone's Laptop")
+        }
+    }
+
+    @Test func setsOnlyThePrettyNameWhenThereIsNoHostname() async throws {
+        try await withHostname1 { renamer, calls in
+            try await renamer.rename(to: "☕️")
+            #expect(await calls.calls == ["SetPrettyHostname ☕️ false"])
+        }
+    }
+
+    @Test func tellsWhyHostname1Refused() async throws {
+        try await withHostname1(refusing: true) { renamer, _ in
+            await #expect(throws: ComputerRenameFailure.refused(name: "org.freedesktop.DBus.Error.AccessDenied", message: "Not allowed")) {
+                try await renamer.rename(to: "Laptop")
+            }
+            let failure = ComputerRenameFailure.refused(name: "org.freedesktop.DBus.Error.AccessDenied", message: "Not allowed")
+            #expect(failure.description == "org.freedesktop.DBus.Error.AccessDenied: Not allowed")
+        }
+    }
+
+    @Test func isUnavailableWithoutHostname1() async throws {
+        let bus = try await PrivateBus.start()
+        defer { bus.stop() }
+        let renamer = HostnameRenamer(address: bus.address)
+        #expect(await !renamer.isAvailable())
+        #expect(await renamer.name() == nil)
+        await #expect(throws: ComputerRenameFailure.self) {
+            try await renamer.rename(to: "Laptop")
+        }
+    }
+
+    /// Runs a stand-in hostname1 that notes its setters' calls, or refuses
+    /// them.
+    private func withHostname1(refusing: Bool = false, _ body: (HostnameRenamer, HostnameCalls) async throws -> Void) async throws {
+        let bus = try await PrivateBus.start()
+        defer { bus.stop() }
+        let connection = try await DBusConnection.connect(to: bus.address)
+        let calls = HostnameCalls()
+
+        func setter(_ name: String) -> DBusInterfaceImplementation.Method {
+            .init(
+                name: DBusMember(rawValue: name)!,
+                inputSignature: DBusSignature(rawValue: "sb")!,
+                outputSignature: DBusSignature(rawValue: "")!
+            ) { call in
+                if refusing {
+                    throw DBusError(name: .accessDenied, message: "Not allowed")
+                }
+                guard case let .string(value)? = call.arguments.first,
+                      case let .boolean(interactive)? = call.arguments.last else {
+                    throw DBusError(name: .invalidArguments, message: "\(name) takes a string and a boolean")
+                }
+                await calls.note("\(name) \(value) \(interactive)")
+                if name == "SetPrettyHostname" {
+                    await calls.setPretty(value)
+                }
+                return []
+            }
+        }
+
+        await connection.export(DBusExportedObject([DBusInterfaceImplementation(
+            name: SystemBus.hostnameInterface,
+            methods: [setter("SetPrettyHostname"), setter("SetStaticHostname"), setter("SetHostname")],
+            properties: [.init(name: "PrettyHostname", type: .string, access: .read, get: { .string(await calls.pretty) }, set: nil)]
+        )]), at: SystemBus.hostnamePath)
+        try await connection.requestName(SystemBus.hostnameName)
+
+        do {
+            try await body(HostnameRenamer(address: bus.address), calls)
+        } catch {
+            await connection.close()
+            throw error
+        }
+        await connection.close()
     }
 }
 
