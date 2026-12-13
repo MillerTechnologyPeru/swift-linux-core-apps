@@ -4,7 +4,8 @@
 #
 #   <prefix>/lib/linux-app/<id>.app/{manifest.json, run.sh, bin/<arch>/<program>}
 #
-# with a launcher in <prefix>/bin that runs the bundle's run.sh, and, for
+# with a launcher in <prefix>/bin that runs the bundle's run.sh, a desktop
+# entry in <prefix>/share/applications that docks and app menus list, and, for
 # Files, the registrations of the desktop portal's file chooser. Swift, Cacao,
 # DBus and SDL3 are the installed ones, found where the compiler finds its own
 # modules, or in search paths given in CMAKE_Swift_FLAGS.
@@ -62,7 +63,8 @@ if(COREAPPS_BUILD_CALCULATOR)
     DESCRIPTION "Add, subtract, multiply and divide"
     EXECUTABLE calculator
     MODULE Calculator
-    SOURCE Sources/CalculatorNative/main.swift)
+    SOURCE Sources/CalculatorNative/main.swift
+    CATEGORIES Utility Calculator)
 endif()
 
 if(COREAPPS_BUILD_FILES)
@@ -84,7 +86,8 @@ if(COREAPPS_BUILD_FILES)
     DESCRIPTION "Browse, search and manage files and folders"
     EXECUTABLE files
     MODULE Files
-    SOURCE Sources/FilesNative/main.swift)
+    SOURCE Sources/FilesNative/main.swift
+    CATEGORIES System FileTools FileManager)
 
   # The desktop portal's file chooser: its registration with
   # xdg-desktop-portal, and the D-Bus activation that starts it for a request.
@@ -115,5 +118,6 @@ if(COREAPPS_BUILD_SETTINGS)
     DESCRIPTION "Appearance, Wi-Fi, Bluetooth and power"
     EXECUTABLE settings
     MODULE Settings
-    SOURCE Sources/SettingsNative/main.swift)
+    SOURCE Sources/SettingsNative/main.swift
+    CATEGORIES Settings)
 endif()
