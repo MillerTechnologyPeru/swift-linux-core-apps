@@ -375,62 +375,6 @@ public enum Applications {
     /// The Cacao desktop's icon theme when the settings name none.
     public static let defaultIconThemeName = "elementary"
 
-    /// The icon themes looked in, after the one named: the fallback every
-    /// app installs into.
-    static let fallbackThemes = ["hicolor"]
-
-    /// The sizes looked for, nearest a size first.
-    static func sizes(near size: Int) -> [Int] {
-        [16, 22, 24, 32, 48, 64, 96, 128, 256, 512].sorted { abs($0 - size) < abs($1 - size) || (abs($0 - size) == abs($1 - size) && $0 > $1) }
-    }
-
-    /// An app's icon file, near a size in pixels: an absolute path, or the
-    /// name looked up in an icon theme's `apps`, then `hicolor`, then
-    /// `pixmaps`. In each theme a PNG of the nearest size comes first, then
-    /// a scalable SVG.
-    public static func iconFile(
-        named name: String?,
-        size: Int,
-        theme: String = "Adwaita",
-        dataFolders: [URL] = Applications.dataFolders(),
-        fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
-    ) -> URL? {
-        guard let name, !name.isEmpty else {
-            return nil
-        }
-        if name.hasPrefix("/") {
-            return (name.hasSuffix(".png") || name.hasSuffix(".svg")) && fileExists(name) ? URL(fileURLWithPath: name) : nil
-        }
-        let sizes = sizes(near: size)
-        for theme in [theme] + fallbackThemes {
-            var paths = sizes.map { "/icons/\(theme)/\($0)x\($0)/apps/\(name).png" }
-            paths.append("/icons/\(theme)/scalable/apps/\(name).svg")
-            for path in paths {
-                for folder in dataFolders where fileExists(folder.path + path) {
-                    return URL(fileURLWithPath: folder.path + path)
-                }
-            }
-        }
-        for format in ["png", "svg"] {
-            for folder in dataFolders where fileExists(folder.path + "/pixmaps/\(name).\(format)") {
-                return URL(fileURLWithPath: folder.path + "/pixmaps/\(name).\(format)")
-            }
-        }
-        return nil
-    }
-
-    /// An app's icon as a PNG's contents, near a size in pixels: an SVG is
-    /// drawn to one, where gdk-pixbuf is installed.
-    public static func iconData(named name: String?, size: Int) -> Data? {
-        guard let file = iconFile(named: name, size: size) else {
-            return nil
-        }
-        if file.pathExtension == "svg" {
-            return RenderedIcons.png(ofSVG: file.path, pixels: size)
-        }
-        return try? Data(contentsOf: file)
-    }
-
     // MARK: Values
 
     /// The languages of the session, most wanted first, for localized keys:
