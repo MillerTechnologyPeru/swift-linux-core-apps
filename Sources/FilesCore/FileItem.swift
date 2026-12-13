@@ -9,6 +9,8 @@ import Foundation
 /// later which app opens it.
 public enum FileKind: String, Hashable, Sendable {
     case folder
+    /// An app's bundle (`AppBundle`), which opens by starting the app.
+    case app
     case image
     case audio
     case video
@@ -41,6 +43,7 @@ public enum FileKind: String, Hashable, Sendable {
     public var symbolName: String {
         switch self {
         case .folder: "folder"
+        case .app: "square.grid.2x2"
         case .image: "photo"
         case .audio: "play"
         case .video: "play"
@@ -59,6 +62,10 @@ public struct FileItem: Identifiable, Hashable, Sendable {
 
     public var name: String
 
+    /// The name it's shown by: an app's own name, such as "Calculator" for
+    /// `org.pureswift.calculator.app`, otherwise its file name.
+    public var displayName: String
+
     public var kind: FileKind
 
     /// The file's size in bytes; `nil` for a folder.
@@ -73,9 +80,10 @@ public struct FileItem: Identifiable, Hashable, Sendable {
 
     public var isFolder: Bool { kind == .folder }
 
-    public init(url: URL, name: String, kind: FileKind, size: Int64? = nil, modified: Date? = nil, isHidden: Bool = false) {
+    public init(url: URL, name: String, kind: FileKind, size: Int64? = nil, modified: Date? = nil, isHidden: Bool = false, displayName: String? = nil) {
         self.url = url
         self.name = name
+        self.displayName = displayName ?? name
         self.kind = kind
         self.size = size
         self.modified = modified

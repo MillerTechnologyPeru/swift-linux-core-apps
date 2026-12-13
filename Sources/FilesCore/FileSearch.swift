@@ -107,10 +107,13 @@ public enum FileSearch {
             let name = url.lastPathComponent
             let values = try? url.resourceValues(forKeys: keys)
             let isFolder = values?.isDirectory ?? false
-            let kind: FileKind = isFolder ? .folder : FileKind(pathExtension: url.pathExtension)
+            let app = AppBundle(url: url)
+            // An app is found as itself, not by what its bundle holds.
+            if app != nil { walker.skipDescendants() }
+            let kind: FileKind = app != nil ? .app : isFolder ? .folder : FileKind(pathExtension: url.pathExtension)
             if let wanted = query.kind, wanted != kind { continue }
             if let since = query.modifiedSince, (values?.contentModificationDate ?? .distantPast) < since { continue }
-            var matches = query.matchesName(name)
+            var matches = query.matchesName(name) || app.map { query.matchesName($0.name) } ?? false
             if !matches, query.searchesContents, kind == .text, (values?.fileSize ?? 0) <= contentLimit {
                 let text = query.text.trimmingCharacters(in: .whitespaces)
                 if !text.isEmpty, let contents = try? String(contentsOf: url, encoding: .utf8) {
@@ -122,9 +125,10 @@ public enum FileSearch {
                 url: url,
                 name: name,
                 kind: kind,
-                size: isFolder ? nil : values?.fileSize.map(Int64.init),
+                size: isFolder || app != nil ? nil : values?.fileSize.map(Int64.init),
                 modified: values?.contentModificationDate,
-                isHidden: name.hasPrefix(".")
+                isHidden: name.hasPrefix("."),
+                displayName: app?.name
             ))
             if found.count >= limit { break }
         }

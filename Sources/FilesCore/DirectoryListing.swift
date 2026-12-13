@@ -60,13 +60,16 @@ public enum DirectoryListing {
             // An item that vanished or can't be read is listed by its name.
             let values = try? url.resourceValues(forKeys: keys)
             let isFolder = values?.isDirectory ?? false
+            // An app's bundle, or a shortcut to one, is listed as the app.
+            let app = AppBundle(url: url)
             items.append(FileItem(
                 url: url,
                 name: name,
-                kind: isFolder ? .folder : FileKind(pathExtension: url.pathExtension),
-                size: isFolder ? nil : values?.fileSize.map(Int64.init),
+                kind: app != nil ? .app : isFolder ? .folder : FileKind(pathExtension: url.pathExtension),
+                size: isFolder || app != nil ? nil : values?.fileSize.map(Int64.init),
                 modified: values?.contentModificationDate,
-                isHidden: isHidden
+                isHidden: isHidden,
+                displayName: app?.name
             ))
         }
         return sorted(items, by: sort)
@@ -112,6 +115,6 @@ public enum DirectoryListing {
                 result = order(first.url.pathExtension.lowercased(), second.url.pathExtension.lowercased())
             }
         }
-        return result == .orderedSame ? first.name.localizedStandardCompare(second.name) : result
+        return result == .orderedSame ? first.displayName.localizedStandardCompare(second.displayName) : result
     }
 }

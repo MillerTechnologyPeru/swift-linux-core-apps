@@ -273,7 +273,7 @@ struct FolderView: View {
                 Menu(searchKind.map { $0.rawValue.capitalized } ?? "Any Kind") {
                     Picker("Kind", selection: $searchKind) {
                         Text("Any Kind").tag(FileKind?.none)
-                        ForEach([FileKind.folder, .document, .text, .image, .audio, .video, .archive], id: \.self) { kind in
+                        ForEach([FileKind.folder, .app, .document, .text, .image, .audio, .video, .archive], id: \.self) { kind in
                             Text(kind.rawValue.capitalized).tag(FileKind?.some(kind))
                         }
                     }
