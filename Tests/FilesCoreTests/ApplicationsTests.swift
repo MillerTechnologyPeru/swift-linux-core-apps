@@ -126,29 +126,11 @@ import Testing
         #expect(Applications.commandLine(for: calculator) { _ in false } == ["calculator"])
     }
 
-    @Test func iconsFromTheTheme() {
-        let data = [URL(fileURLWithPath: "/home/user/.local/share"), URL(fileURLWithPath: "/usr/share")]
-        let files: Set<String> = [
-            "/usr/share/icons/hicolor/48x48/apps/calc.png",
-            "/usr/share/icons/hicolor/256x256/apps/calc.png",
-            "/usr/share/icons/Adwaita/256x256/apps/files.png",
-            "/usr/share/pixmaps/old.png",
-            "/usr/share/icons/hicolor/scalable/apps/vector.svg",
-            "/usr/share/icons/hicolor/scalable/apps/calc.svg",
-            "/opt/app/icon.png",
-        ]
-        func icon(_ name: String?, _ size: Int = 64) -> String? {
-            Applications.iconFile(named: name, size: size, dataFolders: data, fileExists: files.contains)?.path
-        }
-        #expect(icon("calc") == "/usr/share/icons/hicolor/48x48/apps/calc.png", "the nearest size")
-        #expect(icon("calc", 200) == "/usr/share/icons/hicolor/256x256/apps/calc.png")
-        #expect(icon("files") == "/usr/share/icons/Adwaita/256x256/apps/files.png", "the theme before hicolor")
-        #expect(icon("old") == "/usr/share/pixmaps/old.png")
-        #expect(icon("vector") == "/usr/share/icons/hicolor/scalable/apps/vector.svg", "an SVG when there's no PNG")
-        #expect(icon("/opt/app/icon.png") == "/opt/app/icon.png")
-        #expect(icon("/opt/app/icon.svg") == nil, "not there")
-        #expect(icon("missing") == nil)
-        #expect(icon(nil) == nil)
+    @Test func iconThemeFromTheSettings() throws {
+        let folder = Folder()
+        try folder.write("settings.json", in: "config/cacao", contents: #"{"colorScheme": "dark", "iconTheme": "Papirus"}"#)
+        #expect(Applications.iconThemeName(environment: ["XDG_CONFIG_HOME": folder.folder("config").path]) == "Papirus")
+        #expect(Applications.iconThemeName(environment: ["XDG_CONFIG_HOME": folder.folder("missing").path]) == "elementary")
     }
 
     #if os(Linux)

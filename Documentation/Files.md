@@ -203,7 +203,7 @@ Planned on 2026-12-13, alongside the shell's app grid (swift-linux-shell, `Docum
 
 State on 2026-12-13: written, and tried in a headless Cacao session with `files --applications`.
 
-- **Written.** `Applications`, `FolderWatcher` and the place, as planned. Icons are PNGs from the theme, or SVGs drawn to PNGs through gdk-pixbuf where it's installed, as the shell draws them (`RenderedIcons`); an app with neither shows the grid symbol.
+- **Written.** `Applications`, `FolderWatcher` and the place, as planned. Icons come from the desktop's icon theme through Cacao's `CacaoIconTheme`, as the shell finds them: the theme named in the shell's settings, then Adwaita, each with what it inherits and hicolor. A PNG anywhere in them, `pixmaps` included, comes before an SVG, which is drawn through gdk-pixbuf (`RenderedIcons`) where it has an SVG loader; Swift Linux's image has none. An app with neither shows the grid symbol.
 - **Different from the plan.** An app opens with a click, as a file does in Files' folders, rather than a double click. Get Info is its own sheet, not the file's properties.
 
 

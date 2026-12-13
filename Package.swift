@@ -228,6 +228,7 @@ let package = Package(
                 .target(name: "FilesPortal", condition: .when(traits: ["Native"])),
                 .target(name: "FilesVolumes", condition: .when(traits: ["Native"])),
                 .product(name: "CacaoHost", package: "Cacao", condition: .when(traits: ["Native"])),
+                .product(name: "CacaoIconTheme", package: "Cacao", condition: .when(traits: ["Native"])),
             ]
         ),
         .executableTarget(
