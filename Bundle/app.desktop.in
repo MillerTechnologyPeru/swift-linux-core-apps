@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=@BUNDLE_NAME@
+Comment=@BUNDLE_DESCRIPTION@
+Exec=@BUNDLE_LAUNCHER@
+Categories=@BUNDLE_CATEGORIES@
+StartupWMClass=@BUNDLE_EXECUTABLE@
+StartupNotify=false
