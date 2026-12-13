@@ -8,8 +8,8 @@
 import DBus
 
 /// Where the system's services are on the system bus: NetworkManager for
-/// Wi-Fi, BlueZ for Bluetooth, and power-profiles-daemon and UPower for
-/// power. The panes for them ask these directly, as the shell's menu bar
+/// Wi-Fi, BlueZ for Bluetooth, power-profiles-daemon and UPower for
+/// power, and hostname1 for the computer's name. The panes for them ask these directly, as the shell's menu bar
 /// does.
 public enum SystemBus {
 
@@ -72,6 +72,14 @@ public enum SystemBus {
     public static let batteryPath = DBusObjectPath(rawValue: "/org/freedesktop/UPower/devices/DisplayDevice")!
 
     public static let batteryInterface = DBusInterface(rawValue: "org.freedesktop.UPower.Device")!
+
+    // MARK: Hostname
+
+    public static let hostnameName = DBusBusName(rawValue: "org.freedesktop.hostname1")!
+
+    public static let hostnamePath = DBusObjectPath(rawValue: "/org/freedesktop/hostname1")!
+
+    public static let hostnameInterface = DBusInterface(rawValue: "org.freedesktop.hostname1")!
 }
 
 /// What the system bus's clients share.
