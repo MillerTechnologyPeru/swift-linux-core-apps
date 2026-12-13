@@ -45,7 +45,7 @@ struct FileRow: View {
             FileIcon(item: item, side: 24)
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.name)
+                Text(item.displayName)
                     .lineLimit(1)
                 if let detail {
                     Text(detail)
@@ -92,7 +92,7 @@ struct FileTile: View {
         VStack(spacing: 6) {
             FileIcon(item: item, side: 52, symbolSize: 40)
                 .frame(height: 52)
-            Text(item.name)
+            Text(item.displayName)
                 .font(.caption)
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
