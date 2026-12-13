@@ -356,6 +356,25 @@ public enum Applications {
 
     // MARK: Icons
 
+    /// The desktop's icon theme, as the Cacao settings service keeps it in
+    /// `$XDG_CONFIG_HOME/cacao/settings.json`; the desktop's own,
+    /// elementary, when it has none.
+    public static func iconThemeName(environment: [String: String] = ProcessInfo.processInfo.environment) -> String {
+        let home = environment["HOME"] ?? NSHomeDirectory()
+        let configHome = environment["XDG_CONFIG_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? home + "/.config"
+        let file = URL(fileURLWithPath: configHome + "/cacao/settings.json")
+        guard let data = try? Data(contentsOf: file),
+              let settings = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let name = settings["iconTheme"] as? String, !name.isEmpty
+        else {
+            return defaultIconThemeName
+        }
+        return name
+    }
+
+    /// The Cacao desktop's icon theme when the settings name none.
+    public static let defaultIconThemeName = "elementary"
+
     /// The icon themes looked in, after the one named: the fallback every
     /// app installs into.
     static let fallbackThemes = ["hicolor"]
