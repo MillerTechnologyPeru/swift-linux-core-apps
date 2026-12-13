@@ -40,12 +40,14 @@ function(coreapps_add_module name)
 endfunction()
 
 # Adds an app: its program, from the entry point's main.swift and linked with
-# the app's module, and installs its bundle, and a launcher in bin.
+# the app's module, and installs its bundle, a launcher in bin and a desktop
+# entry, <id>.desktop, in share/applications, with the categories given.
 #
 #   coreapps_add_app(ID <id> NAME <name> DESCRIPTION <text>
-#     EXECUTABLE <program> MODULE <module> SOURCE <main.swift>)
+#     EXECUTABLE <program> MODULE <module> SOURCE <main.swift>
+#     CATEGORIES <category>...)
 function(coreapps_add_app)
-  cmake_parse_arguments(APP "" "ID;NAME;DESCRIPTION;EXECUTABLE;MODULE;SOURCE" "" ${ARGN})
+  cmake_parse_arguments(APP "" "ID;NAME;DESCRIPTION;EXECUTABLE;MODULE;SOURCE" "CATEGORIES" ${ARGN})
 
   # The program's target is named apart from its module, which only differs
   # from the app's by case.
@@ -76,6 +78,18 @@ function(coreapps_add_app)
     RENAME manifest.json)
   install(PROGRAMS ${PROJECT_SOURCE_DIR}/Bundle/run.sh
     DESTINATION ${bundle})
+
+  # The desktop entry, which docks and app menus list. A window's Wayland
+  # app ID is the program's name, which StartupWMClass gives.
+  set(BUNDLE_LAUNCHER ${CMAKE_INSTALL_FULL_BINDIR}/${APP_EXECUTABLE})
+  list(JOIN APP_CATEGORIES ";" BUNDLE_CATEGORIES)
+  if(BUNDLE_CATEGORIES)
+    string(APPEND BUNDLE_CATEGORIES ";")
+  endif()
+  configure_file(${PROJECT_SOURCE_DIR}/Bundle/app.desktop.in
+    ${CMAKE_BINARY_DIR}/applications/${APP_ID}.desktop @ONLY)
+  install(FILES ${CMAKE_BINARY_DIR}/applications/${APP_ID}.desktop
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 
   # `files` and `settings` on the path, which start the bundle.
   install(CODE "
