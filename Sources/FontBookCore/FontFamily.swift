@@ -35,7 +35,8 @@ public struct FontFamily: Hashable, Sendable, Identifiable {
     }
 
     /// The face that stands for the family: the upright one of normal width
-    /// nearest to regular weight.
+    /// nearest to regular weight. Where the family is installed as Type 1
+    /// fonts too, the newer kind, which says more of itself.
     public var regularFace: FontFace? {
         faces.min { lhs, rhs in
             Self.distanceFromRegular(lhs) < Self.distanceFromRegular(rhs)
@@ -43,6 +44,7 @@ public struct FontFamily: Hashable, Sendable, Identifiable {
     }
 
     private static func distanceFromRegular(_ face: FontFace) -> Int {
-        abs(face.width - 100) * 10_000 + (face.slant == .upright ? 0 : 5_000) + abs(face.weight - 400)
+        abs(face.width - 100) * 10_000 + (face.slant == .upright ? 0 : 5_000) + abs(face.weight - 400) * 2
+            + (face.format == "Type 1" ? 1 : 0)
     }
 }
