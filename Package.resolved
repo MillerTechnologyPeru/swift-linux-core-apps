@@ -1,5 +1,5 @@
 {
-  "originHash" : "e1760940697d302acb49df44fa12fd2400f6725e7c8ca376a01d38e9a4cbc301",
+  "originHash" : "7c89f5e959bb1aae57c46ae439444af13c41e12464844f2177ff1d2bf16801d9",
   "pins" : [
     {
       "identity" : "appruntime",
@@ -60,8 +60,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/PureSwift/FontConfig.git",
       "state" : {
-        "revision" : "02b7b628cfff1406731dde5e912e020f0f6f00c1",
-        "version" : "2.0.0"
+        "branch" : "master",
+        "revision" : "afc1bb4bf1bccee3d64870960167b46baca2415a"
       }
     },
     {
