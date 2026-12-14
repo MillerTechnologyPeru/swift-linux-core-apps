@@ -28,6 +28,9 @@ public struct UserFonts: Sendable {
 
     /// The platform's: `~/Library/Fonts` on macOS, and elsewhere `fonts` in
     /// `$XDG_DATA_HOME`, with the older `~/.fonts`.
+    ///
+    /// `~` is `$HOME` there, as it is to fontconfig, even where that isn't
+    /// the home the user's account has.
     public static func home(
         environment: [String: String] = ProcessInfo.processInfo.environment,
         homeDirectory: URL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
@@ -35,6 +38,9 @@ public struct UserFonts: Sendable {
         #if os(macOS)
         return UserFonts(folders: [homeDirectory.appendingPathComponent("Library/Fonts", isDirectory: true)])
         #else
+        let homeDirectory = environment["HOME"].flatMap { path in
+            path.hasPrefix("/") ? URL(fileURLWithPath: path, isDirectory: true) : nil
+        } ?? homeDirectory
         let data: URL
         if let path = environment["XDG_DATA_HOME"], path.hasPrefix("/") {
             data = URL(fileURLWithPath: path, isDirectory: true)
