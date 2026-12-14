@@ -103,7 +103,7 @@ The fontconfig backend is only in the Native flavor: the guest flavor is also bu
 
 FontBook takes Settings' arrangement: the views and model belong to the main actor. It is laid out for a phone-width window first, and its split view collapses to one column.
 
-- **Sidebar:** All Fonts, My Fonts, System. Collections come in a later phase.
+- **Scope:** All, My Fonts or System, picked above the list of families rather than in a sidebar of its own, so that a phone-width window has one screen fewer. Collections come in a later phase.
 - **List of families**, each with its number of faces, and a search field.
 - **Preview** of the selected family or face. It has three views:
   - **Sample:** the font's own sample text, or a pangram. Each face appears on its own line. The text is editable and a slider sets the size.

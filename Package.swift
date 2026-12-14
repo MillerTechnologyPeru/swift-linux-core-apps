@@ -48,6 +48,7 @@ let package = Package(
         .executable(name: "software", targets: ["SoftwareNative"]),
         .executable(name: "camera", targets: ["CameraNative"]),
         .executable(name: "settings", targets: ["SettingsNative"]),
+        .executable(name: "font-book", targets: ["FontBookNative"]),
         // Shared.
         .library(name: "AppUI", targets: ["AppUI"]),
         .library(name: "CoreAppsUI", targets: ["CoreAppsUI"]),
@@ -653,6 +654,21 @@ let package = Package(
                     package: "FontConfig",
                     condition: .when(platforms: [.linux], traits: ["Native"])
                 ),
+            ]
+        ),
+        // The font book's views. Its views and model belong to the main
+        // actor, as SwiftUI's do.
+        .target(
+            name: "FontBook",
+            dependencies: ["AppUI", "CoreAppsUI", "FontBookCore"],
+            swiftSettings: [
+                .defaultIsolation(MainActor.self, .when(traits: ["Native", "Apple"])),
+            ]
+        ),
+        .executableTarget(
+            name: "FontBookNative",
+            dependencies: [
+                .target(name: "FontBook", condition: .when(traits: ["Native", "Apple"])),
             ]
         ),
         // The fonts of the system running the tests, and fonts the tests
