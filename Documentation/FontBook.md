@@ -44,7 +44,7 @@ Add to the Swift package, through a PR to PureSwift/FontConfig:
 
 - `FontConfiguration.fonts(matching:keys:) -> [Pattern]`, using `FcFontList` with an `FcObjectSet`.
 - `FontConfiguration.faces(inFile:) -> [Pattern]`, using `FcFreeTypeQueryAll`, which reads every face in a collection (`.ttc`).
-- `FontConfiguration.bringUpToDate()`, using `FcInitBringUptoDate`, and `rebuild()`, to see fonts installed after start-up.
+- `FontConfiguration.bringUpToDate()`, using `FcInitBringUptoDate`, and `reload()`, using `FcInitReinitialize`, to see fonts installed after start-up. The first does nothing until fontconfig's rescan interval has passed.
 - Reading values of more types:
   - every value of a key, for families and styles in several languages;
   - `Bool`, for `variable` and `outline`;
@@ -96,6 +96,8 @@ FontBookCore uses Foundation and has no UI. It contains:
   Neither fontconfig nor Core Text gives the copyright, designer or license, and the info pane needs them.
 - **Validation before installing.** A file must be one that FreeType or Core Text can read. If it shares a PostScript name with an installed face, the app warns that it duplicates that face.
 - **Search** by family, style, language and format.
+
+The fontconfig backend is only in the Native flavor: the guest flavor is also built with the static SDK, which has no fontconfig. `OpenTypeFile` reads the `cmap` table too, for the characters a font covers, as the Characters view needs them on both platforms.
 
 ### 4. FontBook: the views and programs
 
