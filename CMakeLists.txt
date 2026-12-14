@@ -1,13 +1,13 @@
-# Builds the native apps, Calculator, Files, Software and Settings, as programs
-# on Cacao for a system image (Buildroot and the like), and installs each as an
-# AppRuntime app bundle of format version 1:
+# Builds the native apps, Calculator, Files, Software, Settings and Font Book, as
+# programs on Cacao for a system image (Buildroot and the like), and installs each
+# as an AppRuntime app bundle of format version 1:
 #
 #   <prefix>/lib/linux-app/<id>.app/{manifest.json, run.sh, bin/<arch>/<program>}
 #
 # with a launcher in <prefix>/bin that runs the bundle's run.sh, a desktop
 # entry in <prefix>/share/applications that docks and app menus list, and, for
 # Files, the registrations of the desktop portal's file chooser. Swift, Cacao,
-# DBus and SDL3 are the installed ones, found where the compiler finds its own
+# DBus, FontConfig and SDL3 are the installed ones, found where the compiler finds its own
 # modules, or in search paths given in CMAKE_Swift_FLAGS.
 #
 # SwiftPM (Package.swift) stays the way to develop and test the apps, and
@@ -26,6 +26,7 @@ option(COREAPPS_BUILD_CALCULATOR "Build Calculator" ON)
 option(COREAPPS_BUILD_FILES "Build Files" ON)
 option(COREAPPS_BUILD_SOFTWARE "Build Software" ON)
 option(COREAPPS_BUILD_SETTINGS "Build Settings" ON)
+option(COREAPPS_BUILD_FONT_BOOK "Build Font Book" ON)
 set(COREAPPS_VERSION "0.1" CACHE STRING "The apps' version, in their manifests")
 set(COREAPPS_BUILD "1" CACHE STRING "The apps' build number, in their manifests")
 
@@ -69,9 +70,12 @@ if(COREAPPS_BUILD_CALCULATOR)
     CATEGORIES Utility Calculator)
 endif()
 
-if(COREAPPS_BUILD_FILES)
+# The file manager's model, whose trash Font Book moves fonts to.
+if(COREAPPS_BUILD_FILES OR COREAPPS_BUILD_FONT_BOOK)
   coreapps_add_module(FilesCore)
+endif()
 
+if(COREAPPS_BUILD_FILES)
   coreapps_add_module(FilesPortal)
   target_link_libraries(FilesPortal PUBLIC FilesCore DBus)
 
@@ -145,4 +149,30 @@ if(COREAPPS_BUILD_SETTINGS)
     MODULE Settings
     SOURCE Sources/SettingsNative/main.swift
     CATEGORIES Settings)
+endif()
+
+if(COREAPPS_BUILD_FONT_BOOK)
+  coreapps_add_module(FontBookCore)
+  target_link_libraries(FontBookCore PUBLIC FilesCore FontConfig)
+
+  coreapps_add_module(FontBook)
+  # Font Book's views and model belong to the main actor, as SwiftPM builds
+  # them.
+  target_compile_options(FontBook PRIVATE
+    "$<$<COMPILE_LANGUAGE:Swift>:SHELL:-default-isolation MainActor>")
+  target_link_libraries(FontBook PUBLIC AppUI CoreAppsUI FontBookCore)
+
+  coreapps_add_app(
+    ID org.pureswift.fontbook
+    NAME "Font Book"
+    DESCRIPTION "Look at fonts, install and remove them"
+    ICON font-x-generic
+    EXECUTABLE font-book
+    MODULE FontBook
+    SOURCE Sources/FontBookNative/main.swift
+    CATEGORIES Utility
+    # xdg-mime goes by a file's contents, which make a TrueType font font/sfnt.
+    MIMETYPES
+      font/sfnt font/ttf font/otf font/collection font/woff font/woff2
+      application/x-font-ttf application/x-font-otf application/vnd.ms-opentype)
 endif()
