@@ -133,6 +133,8 @@ jobs:
           CACAO_SCREENSHOT=camera.png .build/debug/camera
           # No session bus in the container, which Settings says.
           CACAO_SCREENSHOT=settings.png .build/debug/settings
+          # A font file opened over the fonts installed.
+          CACAO_SCREENSHOT=font-book.png .build/debug/font-book /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
       # Files and Settings as AppRuntime bundles (format version 1), the
       # programs themselves: they use the session and system buses and the
       # user's files, which a guest's sandbox doesn't allow.
