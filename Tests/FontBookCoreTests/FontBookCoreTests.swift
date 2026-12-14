@@ -46,6 +46,11 @@ private func face(
         ])
         #expect(family.regularFace?.style == "Medium")
         #expect(FontFamily(name: "None", faces: []).regularFace == nil)
+        // Before the same font of an older kind.
+        let both = FontFamily(name: "Old", faces: [
+            face("Old", file: "/a.pfb", format: "Type 1"), face("Old", file: "/b.otf", format: "CFF"),
+        ])
+        #expect(both.regularFace?.format == "CFF")
     }
 }
 
