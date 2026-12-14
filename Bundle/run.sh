@@ -11,6 +11,7 @@ i?86) arch=i386 ;;
 armv7*) arch=armv7 ;;
 armv6*) arch=armv6 ;;
 armv5*) arch=armv5 ;;
+ppc) arch=ppc ;;
 *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;;
 esac
 exe=$(sed -n 's/.*"executable" *: *"\([^"]*\)".*/\1/p' "$here/manifest.json")
