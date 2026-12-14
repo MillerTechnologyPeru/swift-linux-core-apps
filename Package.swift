@@ -69,6 +69,7 @@ let package = Package(
         .library(name: "SoftwareCore", targets: ["SoftwareCore"]),
         .library(name: "CameraCore", targets: ["CameraCore"]),
         .library(name: "SettingsCore", targets: ["SettingsCore"]),
+        .library(name: "FontBookCore", targets: ["FontBookCore"]),
     ],
     traits: [
         .trait(
@@ -110,6 +111,12 @@ let package = Package(
         // with.
         .package(
             url: "https://github.com/PureSwift/DBus.git",
+            branch: "master"
+        ),
+        // The fonts installed on Linux, for Font Book. The same package
+        // Cacao's drawing finds fonts with.
+        .package(
+            url: "https://github.com/PureSwift/FontConfig.git",
             branch: "master"
         ),
     ],
@@ -627,6 +634,32 @@ let package = Package(
                 "SettingsCore",
                 .product(name: "DBus", package: "DBus", condition: .when(platforms: [.linux, .macOS])),
             ]
+        ),
+
+        // MARK: - Font Book
+
+        // What the font book knows: the faces installed and those in a
+        // font file, what the file says of itself, and installing and
+        // removing the user's fonts. It uses Foundation, with Core Text on
+        // macOS and fontconfig on Linux: the font book is a program, never
+        // a guest. fontconfig is a library of the system's, so it's only
+        // in the Native flavor.
+        .target(
+            name: "FontBookCore",
+            dependencies: [
+                "FilesCore",
+                .product(
+                    name: "FontConfig",
+                    package: "FontConfig",
+                    condition: .when(platforms: [.linux], traits: ["Native"])
+                ),
+            ]
+        ),
+        // The fonts of the system running the tests, and fonts the tests
+        // make. On Linux the library's own tests need `--traits Native`.
+        .testTarget(
+            name: "FontBookCoreTests",
+            dependencies: ["FontBookCore", "FilesCore"]
         ),
     ]
 )

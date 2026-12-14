@@ -100,6 +100,12 @@ jobs:
         run: swift test
       - name: Build (Cacao)
         run: swift build --traits Native
+      # fontconfig is only in this flavor, and so are the tests that use it.
+      # They install a font in the container's own font folder.
+      - name: Test the fonts (Cacao)
+        env:
+          FONT_BOOK_TESTS_INSTALL: "1"
+        run: swift test --traits Native --filter FontBookCoreTests
       - name: Run the programs
         # Each draws one frame offscreen, saves it and quits.
         timeout-minutes: 2
