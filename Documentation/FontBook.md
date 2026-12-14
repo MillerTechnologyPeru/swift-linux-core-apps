@@ -124,22 +124,19 @@ The programs:
 
 ### 5. Packaging
 
-**Package.swift:**
-- product `font-book`, and targets `FontBookCore`, `FontBook`, `FontBookNative` and `FontBookCoreTests`;
-- FontConfig as a dependency on Linux only, through `.when(platforms: [.linux])`.
-
 **CMakeLists.txt:**
-- `COREAPPS_BUILD_FONT_BOOK`;
-- `coreapps_add_app(ID org.pureswift.fontbook NAME "Font Book" ICON font-x-generic EXECUTABLE font-book MODULE FontBook ...)`.
+- `COREAPPS_BUILD_FONT_BOOK`, which needs the FontConfig module installed beside Cacao's;
+- the app is `org.pureswift.fontbook`, run as `font-book`, with the icon theme's `font-x-generic`.
 
 **`cmake/modules/CoreAppsSupport.cmake`:**
-- `coreapps_add_app` names the program's Swift module `${APP_NAME}Program`, so a name with a space breaks it. Derive the module name from `MODULE` instead.
-- Add a `MIMETYPES` argument, written as `MimeType=` in the desktop entry. Font Book registers `font/ttf`, `font/otf`, `font/collection`, `font/woff`, `font/woff2`, `application/x-font-ttf` and `application/vnd.ms-opentype`.
+- `coreapps_add_app` names the program's Swift module from `MODULE`, since an app's name can have a space in it.
+- `MIMETYPES` gives the types an app opens, written as `MimeType=` in the desktop entry, with `%F` on its command. Font Book's have `font/sfnt` among them: `xdg-mime` goes by a file's contents, and calls a TrueType font that.
+
+**`Bundle/run.sh`** changes to the bundle's folder, so it first makes paths to existing files absolute: `font-book Some.ttf` works in the font's folder.
 
 **Elsewhere:**
-- buildroot-ports `core-apps`: fontconfig as a dependency (Cacao already pulls it in), and the new option.
-- swift-linux: move the pin.
-- Documentation: `Documentation/FontBook.md`, written as the app is built.
+- buildroot-ports: `swift-fontconfig`, `cacao` and `core-apps` at commits with what Font Book uses, `swift-fontconfig` as a dependency, and an option for the app.
+- swift-linux: the option in `image.config`, and the pin.
 
 ## Order and checks
 
@@ -149,7 +146,7 @@ The programs:
 | 2. A font from a file | Cacao | Tests on macOS and in the VM |
 | 3. FontBookCore | core-apps | Tests on macOS (Core Text) and in the VM (fontconfig, with a temporary `XDG_DATA_HOME` and fonts configuration) |
 | 4. Views and programs | core-apps | Native: the VM's headless Cacao session, with screenshots. Apple: run on this Mac. |
-| 5. Packaging | core-apps, buildroot-ports, swift-linux | CMake configure in the VM; a CI image booted in QEMU; open a `.ttf` from Files and install it |
+| 5. Packaging | core-apps, buildroot-ports, swift-linux | CMake build and install in a container, opening a `.ttf` with `xdg-open`; a CI image booted in QEMU; open a `.ttf` from Files and install it |
 
 Steps 1 and 2 don't depend on each other and can run at the same time. Step 3 needs step 1. In step 4, the Native preview needs step 2, but the Apple flavor can start once step 3 is done.
 
