@@ -19,5 +19,14 @@ bin=$here/bin/$arch/$exe
 [ -x "$bin" ] || { echo "no $exe for $arch in this bundle" >&2; exit 1; }
 [ -d "$here/lib/$arch" ] && export LD_LIBRARY_PATH=$here/lib/$arch${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 export BUNDLE_PATH=$here
+# A file named from the folder it's run in is still that file after the cd.
+for argument do
+  shift
+  case "$argument" in
+  /*|-*) ;;
+  *) if [ -e "$argument" ]; then argument=$PWD/$argument; fi ;;
+  esac
+  set -- "$@" "$argument"
+done
 cd "$here"
 exec "$bin" "$@"
