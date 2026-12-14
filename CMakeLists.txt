@@ -1,6 +1,6 @@
-# Builds the native apps, Calculator, Files and Settings, as programs on Cacao for a
-# system image (Buildroot and the like), and installs each as an AppRuntime app
-# bundle of format version 1:
+# Builds the native apps, Calculator, Files, Software and Settings, as programs
+# on Cacao for a system image (Buildroot and the like), and installs each as an
+# AppRuntime app bundle of format version 1:
 #
 #   <prefix>/lib/linux-app/<id>.app/{manifest.json, run.sh, bin/<arch>/<program>}
 #
@@ -24,6 +24,7 @@ project(CoreApps
 
 option(COREAPPS_BUILD_CALCULATOR "Build Calculator" ON)
 option(COREAPPS_BUILD_FILES "Build Files" ON)
+option(COREAPPS_BUILD_SOFTWARE "Build Software" ON)
 option(COREAPPS_BUILD_SETTINGS "Build Settings" ON)
 set(COREAPPS_VERSION "0.1" CACHE STRING "The apps' version, in their manifests")
 set(COREAPPS_BUILD "1" CACHE STRING "The apps' build number, in their manifests")
@@ -102,6 +103,27 @@ if(COREAPPS_BUILD_FILES)
     DESTINATION share/dbus-1/services)
   install(FILES Data/cacao-files.portal
     DESTINATION share/xdg-desktop-portal/portals)
+endif()
+
+if(COREAPPS_BUILD_SOFTWARE)
+  coreapps_add_module(SoftwareCore)
+
+  coreapps_add_module(Software)
+  # Software's views and model belong to the main actor, as SwiftPM builds
+  # them.
+  target_compile_options(Software PRIVATE
+    "$<$<COMPILE_LANGUAGE:Swift>:SHELL:-default-isolation MainActor>")
+  target_link_libraries(Software PUBLIC AppUI CoreAppsUI SoftwareCore)
+
+  coreapps_add_app(
+    ID org.pureswift.software
+    NAME Software
+    DESCRIPTION "Find, install and update apps"
+    ICON system-software-install
+    EXECUTABLE software
+    MODULE Software
+    SOURCE Sources/SoftwareNative/main.swift
+    CATEGORIES System PackageManager)
 endif()
 
 if(COREAPPS_BUILD_SETTINGS)
