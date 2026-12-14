@@ -61,6 +61,7 @@ if(COREAPPS_BUILD_CALCULATOR)
     ID org.pureswift.calculator
     NAME Calculator
     DESCRIPTION "Add, subtract, multiply and divide"
+    ICON accessories-calculator
     EXECUTABLE calculator
     MODULE Calculator
     SOURCE Sources/CalculatorNative/main.swift
@@ -84,6 +85,7 @@ if(COREAPPS_BUILD_FILES)
     ID org.pureswift.files
     NAME Files
     DESCRIPTION "Browse, search and manage files and folders"
+    ICON system-file-manager
     EXECUTABLE files
     MODULE Files
     SOURCE Sources/FilesNative/main.swift
@@ -116,6 +118,7 @@ if(COREAPPS_BUILD_SETTINGS)
     ID org.pureswift.settings
     NAME Settings
     DESCRIPTION "Appearance, Wi-Fi, Bluetooth and power"
+    ICON preferences-system
     EXECUTABLE settings
     MODULE Settings
     SOURCE Sources/SettingsNative/main.swift
