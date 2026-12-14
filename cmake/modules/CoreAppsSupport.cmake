@@ -44,20 +44,23 @@ endfunction()
 # Adds an app: its program, from the entry point's main.swift and linked with
 # the app's module, and installs its bundle, a launcher in bin and a desktop
 # entry, <id>.desktop, in share/applications, with the icon and categories
-# given. The icon is a name looked up in the icon theme.
+# given. The icon is a name looked up in the icon theme. An app with MIME types
+# opens files of them, which it's given as arguments.
 #
 #   coreapps_add_app(ID <id> NAME <name> DESCRIPTION <text> ICON <icon>
 #     EXECUTABLE <program> MODULE <module> SOURCE <main.swift>
-#     CATEGORIES <category>...)
+#     CATEGORIES <category>...
+#     [MIMETYPES <type>...])
 function(coreapps_add_app)
-  cmake_parse_arguments(APP "" "ID;NAME;DESCRIPTION;ICON;EXECUTABLE;MODULE;SOURCE" "CATEGORIES" ${ARGN})
+  cmake_parse_arguments(APP "" "ID;NAME;DESCRIPTION;ICON;EXECUTABLE;MODULE;SOURCE" "CATEGORIES;MIMETYPES" ${ARGN})
 
   # The program's target is named apart from its module, which only differs
-  # from the app's by case.
+  # from the app's by case. Its own module is named for the app's, as the
+  # app's name can have a space in it.
   add_executable(${APP_EXECUTABLE}-program ${PROJECT_SOURCE_DIR}/${APP_SOURCE})
   set_target_properties(${APP_EXECUTABLE}-program PROPERTIES
     OUTPUT_NAME ${APP_EXECUTABLE}
-    Swift_MODULE_NAME ${APP_NAME}Program
+    Swift_MODULE_NAME ${APP_MODULE}Program
     BUILD_WITH_INSTALL_RPATH ON
     # <bundle>/bin/<arch>, up to the system's libraries.
     INSTALL_RPATH "\$ORIGIN/../../../..")
@@ -84,7 +87,13 @@ function(coreapps_add_app)
 
   # The desktop entry, which docks and app menus list. A window's Wayland
   # app ID is the program's name, which StartupWMClass gives.
-  set(BUNDLE_LAUNCHER ${CMAKE_INSTALL_FULL_BINDIR}/${APP_EXECUTABLE})
+  set(BUNDLE_COMMAND ${CMAKE_INSTALL_FULL_BINDIR}/${APP_EXECUTABLE})
+  set(BUNDLE_MIMETYPES "")
+  if(APP_MIMETYPES)
+    string(APPEND BUNDLE_COMMAND " %F")
+    list(JOIN APP_MIMETYPES ";" types)
+    set(BUNDLE_MIMETYPES "MimeType=${types};\n")
+  endif()
   set(BUNDLE_ICON ${APP_ICON})
   list(JOIN APP_CATEGORIES ";" BUNDLE_CATEGORIES)
   if(BUNDLE_CATEGORIES)
