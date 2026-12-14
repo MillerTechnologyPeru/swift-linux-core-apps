@@ -134,6 +134,8 @@ private struct PretendLibrary: FontLibrary {
             == ["/home/someone/.local/share/fonts", "/home/someone/.fonts"])
         #expect(UserFonts.home(environment: ["XDG_DATA_HOME": "/data"], homeDirectory: home).folders.map(\.path)
             == ["/data/fonts", "/home/someone/.fonts"])
+        #expect(UserFonts.home(environment: ["HOME": "/elsewhere"], homeDirectory: home).folders.map(\.path)
+            == ["/elsewhere/.local/share/fonts", "/elsewhere/.fonts"])
     }
     #endif
 }
