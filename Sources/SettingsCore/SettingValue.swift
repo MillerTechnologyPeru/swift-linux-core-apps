@@ -26,6 +26,9 @@ public enum SettingValue: Hashable, Sendable {
     /// `a(ss)`, as GNOME's input sources are.
     case stringPairs([StringPair])
 
+    /// `a(sss)`, as the user's own shortcuts are.
+    case stringTriples([StringTriple])
+
     public struct StringPair: Hashable, Sendable {
 
         public var first: String
@@ -35,6 +38,21 @@ public enum SettingValue: Hashable, Sendable {
         public init(_ first: String, _ second: String) {
             self.first = first
             self.second = second
+        }
+    }
+
+    public struct StringTriple: Hashable, Sendable {
+
+        public var first: String
+
+        public var second: String
+
+        public var third: String
+
+        public init(_ first: String, _ second: String, _ third: String) {
+            self.first = first
+            self.second = second
+            self.third = third
         }
     }
 }
