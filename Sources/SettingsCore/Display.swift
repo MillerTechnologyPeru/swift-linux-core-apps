@@ -53,6 +53,39 @@ public struct Display: Hashable, Sendable, Identifiable {
     /// picks from the screen's size.
     public var automaticScale: Double
 
+    /// Its top left corner among the screens, in points.
+    public var x: Int
+
+    public var y: Int
+
+    /// Its size there, as it's turned.
+    public var width: Int
+
+    public var height: Int
+
+    /// Pictures in a thousand seconds, or 0 when it doesn't say.
+    public var refresh: Int
+
+    /// What it can show, or empty when it doesn't say.
+    public var modes: [DisplayMode]
+
+    public var isOn: Bool
+
+    /// Whether the menu bar and the dock are on it.
+    public var isMain: Bool
+
+    /// The connector's name of the screen it shows the same as.
+    public var mirrored: String?
+
+    public var variableRefresh: VariableRefresh
+
+    /// Whether Night Light can warm it.
+    public var canBeTinted: Bool
+
+    /// Whether the window server says where it is and what it shows, and
+    /// changes that: one from before it did only turns and scales.
+    public var canBeArranged: Bool
+
     public var id: String { name }
 
     public init(
@@ -63,7 +96,19 @@ public struct Display: Hashable, Sendable, Identifiable {
         rotation: DisplayRotation = .none,
         scale: Double = 1,
         scaleChoices: [Double] = [1],
-        automaticScale: Double = 1
+        automaticScale: Double = 1,
+        x: Int = 0,
+        y: Int = 0,
+        width: Int = 0,
+        height: Int = 0,
+        refresh: Int = 0,
+        modes: [DisplayMode] = [],
+        isOn: Bool = true,
+        isMain: Bool = false,
+        mirrored: String? = nil,
+        variableRefresh: VariableRefresh = .unavailable,
+        canBeTinted: Bool = false,
+        canBeArranged: Bool = false
     ) {
         self.name = name
         self.model = model
@@ -73,6 +118,18 @@ public struct Display: Hashable, Sendable, Identifiable {
         self.scale = scale
         self.scaleChoices = scaleChoices
         self.automaticScale = automaticScale
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
+        self.refresh = refresh
+        self.modes = modes
+        self.isOn = isOn
+        self.isMain = isMain
+        self.mirrored = mirrored
+        self.variableRefresh = variableRefresh
+        self.canBeTinted = canBeTinted
+        self.canBeArranged = canBeArranged
     }
 
     /// Whether it's the computer's own, by the kind of connector it's on.
