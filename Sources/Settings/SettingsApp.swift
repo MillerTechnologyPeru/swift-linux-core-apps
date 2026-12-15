@@ -45,6 +45,8 @@ struct SettingsView: View {
 
     @State private var pointers = PointersModel()
 
+    @State private var sound = SoundModel()
+
     @State private var power = PowerModel()
 
     @State private var about = AboutModel()
@@ -62,7 +64,7 @@ struct SettingsView: View {
                     Section(group.title) {
                         ForEach(group.panes) { pane in
                             NavigationLink {
-                                PaneView(pane: pane, model: model, wifi: wifi, bluetooth: bluetooth, displays: displays, pointers: pointers, power: power, about: about)
+                                PaneView(pane: pane, model: model, wifi: wifi, bluetooth: bluetooth, displays: displays, pointers: pointers, sound: sound, power: power, about: about)
                             } label: {
                                 Label(pane.title, systemImage: pane.symbolName)
                                     .frame(minHeight: Metrics.minimumTarget)
@@ -74,7 +76,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
         } detail: {
-            PaneView(pane: .appearance, model: model, wifi: wifi, bluetooth: bluetooth, displays: displays, pointers: pointers, power: power, about: about)
+            PaneView(pane: .appearance, model: model, wifi: wifi, bluetooth: bluetooth, displays: displays, pointers: pointers, sound: sound, power: power, about: about)
         }
         .task {
             await model.start()
@@ -106,6 +108,8 @@ struct PaneView: View {
 
     let pointers: PointersModel
 
+    let sound: SoundModel
+
     let power: PowerModel
 
     let about: AboutModel
@@ -122,13 +126,15 @@ struct PaneView: View {
             MouseView(model: pointers, settings: model)
         case .keyboard:
             KeyboardView(settings: model)
+        case .sound:
+            SoundView(model: sound, settings: model)
         case .power:
             PowerView(model: power, settings: model)
         case .appearance:
             AppearanceView(model: model)
         case .about:
             AboutView(model: about)
-        case .sound, .defaultApps:
+        case .defaultApps:
             EmptyState(
                 "Not Here Yet",
                 message: pane.plannedService.map { "\(pane.title) will come with \($0)." }
