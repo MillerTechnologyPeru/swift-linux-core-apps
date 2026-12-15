@@ -45,6 +45,30 @@ public enum DesktopBus {
 
     /// `Set(s namespace, s key, v value)`.
     public static let set = DBusMember(rawValue: "Set")!
+
+    // MARK: The window server
+
+    /// The window server, which arranges the screens.
+    public static let windowServerName = DBusBusName(rawValue: "org.pureswift.Cacao.WindowServer")!
+
+    public static let windowServerPath = DBusObjectPath(rawValue: "/org/pureswift/Cacao/WindowServer")!
+
+    public static let windowServerInterface = DBusInterface(rawValue: "org.pureswift.Cacao.WindowServer1")!
+
+    /// `GetScreens() -> a(ssiiudadd screens)`: each screen's connector, its
+    /// maker and model, its width and height in pixels, the degrees it's
+    /// turned clockwise, its scale, the scales it can have, and the one
+    /// it has unless another is chosen.
+    public static let getScreens = DBusMember(rawValue: "GetScreens")!
+
+    /// The signal with the same, when the screens change.
+    public static let screensChanged = DBusMember(rawValue: "ScreensChanged")!
+
+    /// `RotateScreen(s screen, u degrees)`.
+    public static let rotateScreen = DBusMember(rawValue: "RotateScreen")!
+
+    /// `ScaleScreen(s screen, d scale)`.
+    public static let scaleScreen = DBusMember(rawValue: "ScaleScreen")!
 }
 
 #endif

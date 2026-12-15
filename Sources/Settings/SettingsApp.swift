@@ -41,6 +41,8 @@ struct SettingsView: View {
 
     @State private var bluetooth = BluetoothModel()
 
+    @State private var displays = DisplaysModel()
+
     @State private var power = PowerModel()
 
     @State private var about = AboutModel()
@@ -52,7 +54,7 @@ struct SettingsView: View {
                     Section(group.title) {
                         ForEach(group.panes) { pane in
                             NavigationLink {
-                                PaneView(pane: pane, model: model, wifi: wifi, bluetooth: bluetooth, power: power, about: about)
+                                PaneView(pane: pane, model: model, wifi: wifi, bluetooth: bluetooth, displays: displays, power: power, about: about)
                             } label: {
                                 Label(pane.title, systemImage: pane.symbolName)
                                     .frame(minHeight: Metrics.minimumTarget)
@@ -64,7 +66,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
         } detail: {
-            PaneView(pane: .appearance, model: model, wifi: wifi, bluetooth: bluetooth, power: power, about: about)
+            PaneView(pane: .appearance, model: model, wifi: wifi, bluetooth: bluetooth, displays: displays, power: power, about: about)
         }
         .task {
             await model.start()
@@ -92,6 +94,8 @@ struct PaneView: View {
 
     let bluetooth: BluetoothModel
 
+    let displays: DisplaysModel
+
     let power: PowerModel
 
     let about: AboutModel
@@ -102,13 +106,15 @@ struct PaneView: View {
             WiFiView(model: wifi)
         case .bluetooth:
             BluetoothView(model: bluetooth)
+        case .displays:
+            DisplaysView(model: displays)
         case .power:
             PowerView(model: power, settings: model)
         case .appearance:
             AppearanceView(model: model)
         case .about:
             AboutView(model: about)
-        case .displays, .sound, .defaultApps:
+        case .sound, .defaultApps:
             EmptyState(
                 "Not Here Yet",
                 message: pane.plannedService.map { "\(pane.title) will come with \($0)." }

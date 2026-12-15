@@ -143,7 +143,7 @@ if(COREAPPS_BUILD_SETTINGS)
   coreapps_add_app(
     ID org.pureswift.settings
     NAME Settings
-    DESCRIPTION "Appearance, Wi-Fi, Bluetooth and power"
+    DESCRIPTION "Appearance, displays, Wi-Fi, Bluetooth and power"
     ICON preferences-system
     EXECUTABLE settings
     MODULE Settings
