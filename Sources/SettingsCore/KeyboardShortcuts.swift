@@ -120,16 +120,16 @@ extension ShortcutKeys: SettingElement {
     }
 }
 
-public extension InputKey<[ShortcutKeys]> {
+public extension DesktopKey<[ShortcutKeys]> {
 
-    static func shortcut(_ action: ShortcutAction) -> InputKey {
-        InputKey(InputSettings.shortcutsNamespace, action.rawValue)
+    static func shortcut(_ action: ShortcutAction) -> DesktopKey {
+        DesktopKey(DesktopValues.shortcutsNamespace, action.rawValue)
     }
 }
 
-public extension InputKey<[CustomShortcut]> {
+public extension DesktopKey<[CustomShortcut]> {
 
-    static let customShortcuts = InputKey(InputSettings.shortcutsNamespace, "custom")
+    static let customShortcuts = DesktopKey(DesktopValues.shortcutsNamespace, "custom")
 }
 
 public extension [ShortcutKeys] {
@@ -154,7 +154,7 @@ public enum ShortcutOwner: Hashable, Sendable {
     }
 }
 
-public extension InputSettings {
+public extension DesktopValues {
 
     /// What has these keys now, so they aren't given to two things.
     func owner(of keys: ShortcutKeys) -> ShortcutOwner? {
