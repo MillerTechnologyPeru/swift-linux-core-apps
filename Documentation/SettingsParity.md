@@ -18,9 +18,9 @@ followed here, which GTK apps read too; its code isn't used.
 | Bluetooth | Switch, pair, connect, forget | – | – |
 | Displays | Arranging, mirroring, the main one, turning one off, resolution, refresh rate, variable refresh, scale, rotation, Night Light | HDR | Window server |
 | Sound | All of it | – | – |
-| Power | Battery, mode, screens off | Suspend, dimming, brightness, automatic saver, charge limit, the power button, the percentage in the menu bar | logind, UPower, window server |
-| Multitasking | – | Hot corner, resizing at the edges, spaces, which apps Command-Tab has, reopening windows at login | Window server |
-| Appearance | Style, accent, contrast, fonts, icons, cursor, window buttons, effects | Wallpaper | Files, which draws the desktop |
+| Power | Battery, its limit and its percentage in the menu bar, brightness of the screen and the keyboard, mode and automatic saver, dimming, screens off, sleep, the power button | Brightness by the light in the room | A light sensor's service |
+| Multitasking | Hot corner, tiling at the edges, spaces and their number, which apps Command-Tab has | Spaces on the first screen only, reopening windows at login | Window server |
+| Appearance | Style, accent, contrast, fonts, icons, cursor, window buttons, effects, wallpaper | A picture each for light and dark, which the desktop has but the pane sets as one | – |
 | Apps | Default apps, file and link types, each app's permissions and storage, removable media | Audio CDs and programs on a disk, which nothing here plays or runs | – |
 | Notifications | All of it | – | – |
 | Search | – | Where it looks, and which apps answer | A search for the desktop, which there isn't |
@@ -44,7 +44,7 @@ By what's used every day, and by how much is there already.
 2. **Sound.** Written.
 3. **The rest of Displays.** Written.
 4. **Apps and Notifications.** Written.
-5. **Wallpaper, the rest of Power, and Multitasking.**
+5. **Wallpaper, the rest of Power, and Multitasking.** Written.
 6. **System.**
 7. **Network, and the rest of Wi-Fi.**
 8. **Accessibility.** Text size and less motion first. A screen reader needs
