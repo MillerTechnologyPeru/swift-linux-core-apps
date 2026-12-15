@@ -88,7 +88,7 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
         case .apps: "default browser mail open with permissions camera microphone location storage removable media disk usb card"
         case .clock: "timezone zone hour 24-hour seconds weekday menu bar ntp network"
         case .language: "locale formats translation country numbers currency"
-        case .users: "accounts password login administrator picture people"
+        case .users: "accounts password login administrator picture people name phone number"
         case .secureShell: "ssh remote login terminal server sshd network"
         case .about: "computer name version memory storage processor software update"
         }
