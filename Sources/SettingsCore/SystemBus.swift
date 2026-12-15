@@ -91,6 +91,36 @@ public enum SystemBus {
 
     public static let loginSessionInterface = DBusInterface(rawValue: "org.freedesktop.login1.Session")!
 
+    // MARK: The clock, the locale, accounts and services
+
+    public static let timedateName = DBusBusName(rawValue: "org.freedesktop.timedate1")!
+
+    public static let timedatePath = DBusObjectPath(rawValue: "/org/freedesktop/timedate1")!
+
+    public static let timedateInterface = DBusInterface(rawValue: "org.freedesktop.timedate1")!
+
+    public static let localeName = DBusBusName(rawValue: "org.freedesktop.locale1")!
+
+    public static let localePath = DBusObjectPath(rawValue: "/org/freedesktop/locale1")!
+
+    public static let localeInterface = DBusInterface(rawValue: "org.freedesktop.locale1")!
+
+    public static let accountsName = DBusBusName(rawValue: "org.freedesktop.Accounts")!
+
+    public static let accountsPath = DBusObjectPath(rawValue: "/org/freedesktop/Accounts")!
+
+    public static let accountsInterface = DBusInterface(rawValue: "org.freedesktop.Accounts")!
+
+    public static let accountInterface = DBusInterface(rawValue: "org.freedesktop.Accounts.User")!
+
+    public static let systemdName = DBusBusName(rawValue: "org.freedesktop.systemd1")!
+
+    public static let systemdPath = DBusObjectPath(rawValue: "/org/freedesktop/systemd1")!
+
+    public static let systemdInterface = DBusInterface(rawValue: "org.freedesktop.systemd1.Manager")!
+
+    public static let systemdUnitInterface = DBusInterface(rawValue: "org.freedesktop.systemd1.Unit")!
+
     // MARK: Hostname
 
     public static let hostnameName = DBusBusName(rawValue: "org.freedesktop.hostname1")!
