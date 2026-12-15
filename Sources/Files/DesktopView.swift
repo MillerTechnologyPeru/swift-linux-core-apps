@@ -11,6 +11,7 @@ import AppUI
 import CoreAppsUI
 import FilesCore
 import Foundation
+import SettingsCore
 
 /// What the desktop shows: the items in the Desktop folder, where they
 /// sit, and the wallpaper behind them.
@@ -27,6 +28,14 @@ final class DesktopModel: ObservableObject {
     /// The wallpaper's picture, read once per file chosen.
     @Published private(set) var wallpaper: Image?
 
+    /// How it fills the screen, and the color where it doesn't.
+    @Published private(set) var placement = WallpaperPlacement.fill
+
+    @Published private(set) var ground = Color.black
+
+    /// The pictures to choose from, as last looked for.
+    @Published private(set) var wallpaperChoices: [URL] = []
+
     @Published var selection: Set<URL> = []
 
     /// What went wrong with the last change, shown until dismissed.
@@ -34,7 +43,16 @@ final class DesktopModel: ObservableObject {
 
     private let preferencesFile: URL
 
-    private let arguments: [String]
+    /// The command line's, until another wallpaper is chosen.
+    private var arguments: [String]
+
+    private var settings: DesktopSettingsClient?
+
+    private var appearance = DesktopAppearance()
+
+    private var isFollowingSettings = false
+
+    private var reading: Task<Void, Never>?
 
     /// The wallpaper file `wallpaper` was read from.
     private var wallpaperFile: URL?
@@ -50,6 +68,37 @@ final class DesktopModel: ObservableObject {
         self.preferences = DesktopPreferences.load(from: preferencesFile)
         reload()
         loadWallpaper()
+    }
+
+    /// Has the wallpaper be what the desktop's settings say, as they
+    /// change. On a desktop without them it stays the one kept here.
+    func followSettings() async {
+        guard !isFollowingSettings, let client = try? await DesktopSettingsClient.connect() else { return }
+        isFollowingSettings = true
+        let changes = try? await client.changes()
+        appearance = await client.read().appearance
+        if hasSetting {
+            settings = client
+            // One chosen before there was a setting for it.
+            if let old = preferences.wallpaper {
+                if Wallpapers.file(appearance.values[.wallpaper]) == nil {
+                    await set(URL(fileURLWithPath: (old as NSString).expandingTildeInPath))
+                }
+                preferences.wallpaper = nil
+                save()
+            }
+        }
+        loadWallpaper()
+        guard let changes else { return }
+        for await change in changes {
+            appearance.apply(namespace: change.namespace, key: change.key, value: change.value)
+            if hasSetting { settings = client }
+            loadWallpaper()
+        }
+    }
+
+    private var hasSetting: Bool {
+        appearance.values.has(DesktopValues.backgroundNamespace)
     }
 
     /// Reads the folder again. A folder that's missing or can't be read
@@ -69,6 +118,7 @@ final class DesktopModel: ObservableObject {
     /// Keeps the desktop up to date with the folder, until cancelled. The
     /// folder is read every two seconds: there's no file watching yet.
     func follow() async {
+        Task { await self.lookForWallpapers() }
         while !Task.isCancelled {
             reload()
             try? await Task.sleep(for: .seconds(2))
@@ -94,29 +144,68 @@ final class DesktopModel: ObservableObject {
 
     // MARK: Wallpaper
 
-    /// Pictures in the Pictures folder that can be a wallpaper.
-    var wallpaperChoices: [URL] {
-        let pictures = UserFolders().url(for: .pictures)
-        let items = (try? DirectoryListing.load(pictures)) ?? []
-        return items.map(\.url).filter { $0.pathExtension.lowercased() == "png" }.prefix(12).map { $0 }
-    }
-
-    var wallpaperPath: String? {
-        wallpaperFile?.path
+    /// Finds the pictures that can be a wallpaper.
+    func lookForWallpapers() async {
+        let found = await Task.detached(priority: .utility) { Wallpapers.list(in: Wallpapers.folders(), limit: 12) }.value
+        if found != wallpaperChoices { wallpaperChoices = found }
     }
 
     /// Draws a picture behind the icons, or the accent gradient for `nil`.
     func setWallpaper(_ file: URL?) {
-        preferences.wallpaper = file?.path
-        save()
-        loadWallpaper(ignoringArguments: true)
+        arguments = []
+        if settings != nil {
+            Task {
+                await set(file)
+                loadWallpaper()
+            }
+        } else {
+            preferences.wallpaper = file?.path
+            save()
+            loadWallpaper()
+        }
     }
 
-    private func loadWallpaper(ignoringArguments: Bool = false) {
-        let file = preferences.wallpaper(arguments: ignoringArguments ? [] : arguments)
+    /// Sets it for light and dark alike.
+    private func set(_ file: URL?) async {
+        guard let settings else { return }
+        let uri = file?.absoluteString ?? ""
+        do {
+            try await settings.set(.wallpaper, to: uri)
+            try await settings.set(.darkWallpaper, to: uri)
+            appearance.values[.wallpaper] = uri
+            appearance.values[.darkWallpaper] = uri
+        } catch {
+            failure = "The wallpaper couldn't be changed: \(error)"
+        }
+    }
+
+    private func loadWallpaper() {
+        var file = preferences.wallpaper(arguments: arguments)
+        if hasSetting, !arguments.contains("--wallpaper") {
+            file = Wallpapers.file(in: appearance.values, isDark: appearance.colorScheme == .dark)
+            let placement = appearance.values[.wallpaperPlacement] ?? .fill
+            if placement != self.placement { self.placement = placement }
+            if let color = Wallpapers.color(appearance.values[.wallpaperColor]) {
+                ground = Color(red: color.red, green: color.green, blue: color.blue)
+            }
+        }
         guard file != wallpaperFile else { return }
         wallpaperFile = file
-        wallpaper = file.flatMap { try? Data(contentsOf: $0) }.map { Image(pngData: $0) }
+        reading?.cancel()
+        guard let file else {
+            wallpaper = nil
+            return
+        }
+        // The one before stays until this one's read.
+        reading = Task {
+            let picture = await Task.detached { Picture(contentsOf: file)?.fitting(4096) }.value
+            guard !Task.isCancelled else { return }
+            switch picture {
+            case let .png(data): wallpaper = Image(pngData: data)
+            case let .jpeg(jpeg): wallpaper = Image(pixels: jpeg.pixels, width: jpeg.width, height: jpeg.height, bytesPerRow: jpeg.width * 4)
+            case nil: wallpaper = nil
+            }
+        }
     }
 
     private func save() {
@@ -189,6 +278,7 @@ struct DesktopView: View {
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
         }
         .task { await model.follow() }
+        .task { await model.followSettings() }
         .onAppear {
             // The desktop is the file chooser too, while it runs: its
             // dialogs open as windows of this program.
@@ -211,7 +301,7 @@ struct DesktopView: View {
     // MARK: Background
 
     private var background: some View {
-        Wallpaper(image: model.wallpaper)
+        Wallpaper(image: model.wallpaper, placement: model.placement, ground: model.ground)
             .contentShape(Rectangle())
             .onTapGesture { model.selection = [] }
             .contextMenu { desktopMenu }
@@ -339,14 +429,29 @@ struct Wallpaper: View {
 
     let image: Image?
 
+    var placement = WallpaperPlacement.fill
+
+    /// The color where the picture isn't.
+    var ground = Color.black
+
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         ZStack {
-            if let image {
-                image
-                    .resizable()
-                    .scaledToFill()
+            if placement == .none {
+                ground
+            } else if let image {
+                ground
+                switch placement {
+                case .fit:
+                    image.resizable().scaledToFit()
+                case .stretch:
+                    image.resizable()
+                case .center:
+                    image
+                case .fill, .none:
+                    image.resizable().scaledToFill()
+                }
             } else {
                 Rectangle()
                     .fill(gradient)
