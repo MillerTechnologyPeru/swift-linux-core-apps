@@ -66,7 +66,8 @@ public struct DesktopValues: Hashable, Sendable {
         shortcutsNamespace, soundNamespace, "org.pureswift.cacao.sound", nightLightNamespace,
         notificationsNamespace, appNotificationsNamespace, mediaNamespace, powerNamespace, backgroundNamespace,
         windowsNamespace, windowPreferencesNamespace, appSwitcherNamespace, interfaceNamespace,
-        languageNamespace, regionNamespace,
+        languageNamespace, regionNamespace, proxyNamespace,
+        proxyNamespace + ".http", proxyNamespace + ".https", proxyNamespace + ".socks",
     ]
 }
 
