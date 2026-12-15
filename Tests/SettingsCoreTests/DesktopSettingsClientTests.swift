@@ -260,7 +260,7 @@ struct DesktopSettingsClientTests {
         // Read wraps a value in two variants.
         .init(key: .string("contrast"), value: .variant(.init(.variant(.init(.uint32(1)))))),
         // A type no setting has is left out.
-        .init(key: .string("reduced-motion"), value: .variant(.init(.double(1)))),
+        .init(key: .string("reduced-motion"), value: .variant(.init(.byte(1)))),
     ])!
     let reply = DBusMessageArgument.dictionary(DBusMessageArgument.Dictionary(
         keyType: .string,
