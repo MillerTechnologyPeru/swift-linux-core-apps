@@ -325,7 +325,8 @@ struct NetworkSettings {
     private static func address(_ argument: DBusMessageArgument) -> IPAddress? {
         switch argument {
         case let .uint32(number):
-            return IPAddress(bytes: withUnsafeBytes(of: number) { Array($0) })
+            let number = UInt32(bigEndian: number)
+            return IPAddress(bytes: [24, 16, 8, 0].map { UInt8(truncatingIfNeeded: number >> $0) })
         case let .array(bytes):
             return IPAddress(bytes: bytes.compactMap { element in
                 guard case let .byte(byte) = element else { return nil }
@@ -337,7 +338,7 @@ struct NetworkSettings {
     }
 
     private static func argument(_ address: IPAddress) -> DBusMessageArgument {
-        address.isIPv6 ? bytes(address.bytes) : .uint32(address.bytes.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) })
+        address.isIPv6 ? bytes(address.bytes) : .uint32(address.bytes.reduce(0) { $0 << 8 | UInt32($1) }.bigEndian)
     }
 
     /// An `aa{sv}` of addresses, as settings and a device's own both are.
