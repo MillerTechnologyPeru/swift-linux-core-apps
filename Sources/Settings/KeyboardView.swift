@@ -19,6 +19,8 @@ struct KeyboardView: View {
 
     @State private var isAdding = false
 
+    @State private var showsShortcuts = false
+
     /// Typed to try the settings, and kept nowhere.
     @State private var trial = ""
 
@@ -33,6 +35,9 @@ struct KeyboardView: View {
         .navigationTitle("Keyboard")
         .task {
             catalog = await Task.detached(priority: .utility) { KeyboardLayoutCatalog.installed() }.value
+        }
+        .sheet(isPresented: $showsShortcuts) {
+            ShortcutsView(settings: settings) { showsShortcuts = false }
         }
         .sheet(isPresented: $isAdding) {
             LayoutPicker(catalog: catalog, chosen: Set(sources.map(\.name))) { layout in
@@ -54,6 +59,12 @@ struct KeyboardView: View {
                 }
             }
             layouts
+            if settings.appearance.input.has(InputSettings.shortcutsNamespace) {
+                Section {
+                    Button("Keyboard Shortcuts…") { showsShortcuts = true }
+                        .accessibilityIdentifier("shortcuts")
+                }
+            }
             Section {
                 keyPicker("Compose Key", group: "compose", choices: KeyChoice.compose)
                 keyPicker("Alternate Characters", group: "lv3", choices: KeyChoice.alternateCharacters)
@@ -113,12 +124,16 @@ struct KeyboardView: View {
             Button("Add a Layout…") { isAdding = true }
                 .disabled(sources.count >= KeyboardLayoutCatalog.limit || catalog.layouts.isEmpty)
                 .accessibilityIdentifier("layout-add")
+            if sources.count > 1, settings.appearance.input[.layoutPerWindow] != nil {
+                Toggle("A Layout for Each Window", isOn: settings.binding(.layoutPerWindow, default: false))
+                    .accessibilityIdentifier("layout-per-window")
+            }
         } header: {
             Text("Layouts")
         } footer: {
             Text(sources.count < KeyboardLayoutCatalog.limit
-                ? "The first is typed in at login. Control-Space goes to the next."
-                : "A keyboard can have no more than \(KeyboardLayoutCatalog.limit) layouts. Control-Space goes to the next.")
+                ? "The first is typed in at login."
+                : "A keyboard can have no more than \(KeyboardLayoutCatalog.limit) layouts.")
         }
     }
 
