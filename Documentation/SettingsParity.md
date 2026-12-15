@@ -21,8 +21,8 @@ followed here, which GTK apps read too; its code isn't used.
 | Power | Battery, mode, screens off | Suspend, dimming, brightness, automatic saver, charge limit, the power button, the percentage in the menu bar | logind, UPower, window server |
 | Multitasking | – | Hot corner, resizing at the edges, spaces, which apps Command-Tab has, reopening windows at login | Window server |
 | Appearance | Style, accent, contrast, fonts, icons, cursor, window buttons, effects | Wallpaper | Files, which draws the desktop |
-| Apps | – | Default apps, file and link types, each app's permissions and storage, removable media | `mimeapps.list`, the portals' permission store |
-| Notifications | – | Do Not Disturb, the lock screen, each app's | swift-linux-shell's notification server |
+| Apps | Default apps, file and link types, each app's permissions and storage, removable media | Audio CDs and programs on a disk, which nothing here plays or runs | – |
+| Notifications | All of it | – | – |
 | Search | – | Where it looks, and which apps answer | A search for the desktop, which there isn't |
 | Online Accounts | – | All of it | GNOME Online Accounts' daemon |
 | Sharing | – | Files, media, the name on the network | WebDAV and DLNA servers |
@@ -43,7 +43,7 @@ By what's used every day, and by how much is there already.
 1. **Input.** Written.
 2. **Sound.** Written.
 3. **The rest of Displays.** Written.
-4. **Apps and Notifications.**
+4. **Apps and Notifications.** Written.
 5. **Wallpaper, the rest of Power, and Multitasking.**
 6. **System.**
 7. **Network, and the rest of Wi-Fi.**
