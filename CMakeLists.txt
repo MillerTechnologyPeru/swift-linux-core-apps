@@ -171,6 +171,17 @@ if(COREAPPS_BUILD_SETTINGS)
     MODULE Settings
     SOURCE Sources/SettingsNative/main.swift
     CATEGORIES Settings)
+
+  # What changes your password, name and number, run as root by pkexec, and
+  # the policy that lets it.
+  install(PROGRAMS Data/core-apps-account DESTINATION libexec)
+  configure_file(
+    Data/org.pureswift.coreapps.account.policy.in
+    ${CMAKE_BINARY_DIR}/org.pureswift.coreapps.account.policy
+    @ONLY)
+  install(FILES
+      ${CMAKE_BINARY_DIR}/org.pureswift.coreapps.account.policy
+    DESTINATION share/polkit-1/actions)
 endif()
 
 if(COREAPPS_BUILD_FONT_BOOK)
