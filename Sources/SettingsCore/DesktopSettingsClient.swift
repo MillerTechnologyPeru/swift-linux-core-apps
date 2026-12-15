@@ -89,7 +89,7 @@ public final class DesktopSettingsClient: Sendable {
 
     private func readAll(destination: DBusBusName, interface: DBusInterface) async throws -> [String: [String: SettingValue]] {
         let namespaces = DBusMessageArgument.array(
-            DBusMessageArgument.Array(type: .string, SettingKey.namespaces.map { .string($0) })!
+            DBusMessageArgument.Array(type: .string, (SettingKey.namespaces + InputSettings.namespaces).map { .string($0) })!
         )
         let reply = try await connection.callMethod(
             destination: destination,
@@ -154,12 +154,21 @@ public final class DesktopSettingsClient: Sendable {
     /// announces it to apps. Throws the service's error, or the bus's when
     /// the service isn't running.
     public func set(_ key: SettingKey, to value: SettingValue) async throws {
+        try await set(value, namespace: key.namespace, name: key.name)
+    }
+
+    /// Changes a setting of the mouse, the touchpad or the keyboard.
+    public func set<Value>(_ key: InputKey<Value>, to value: Value) async throws {
+        try await set(value.settingValue, namespace: key.namespace, name: key.name)
+    }
+
+    private func set(_ value: SettingValue, namespace: String, name: String) async throws {
         try await connection.callMethod(
             destination: DesktopBus.settingsName,
             path: DesktopBus.settingsPath,
             interface: DesktopBus.settingsInterface,
             method: DesktopBus.set,
-            arguments: [.string(key.namespace), .string(key.name), value.variant],
+            arguments: [.string(namespace), .string(name), value.variant],
             timeout: timeout
         )
     }
@@ -190,6 +199,10 @@ public final class DesktopSettingsClient: Sendable {
     }
 
     public func set(_ key: SettingKey, to value: SettingValue) async throws {
+        throw Failure.noBus
+    }
+
+    public func set<Value>(_ key: InputKey<Value>, to value: Value) async throws {
         throw Failure.noBus
     }
 
