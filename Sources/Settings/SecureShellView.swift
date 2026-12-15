@@ -83,7 +83,7 @@ struct SecureShellView: View {
                 }
             } else if model.hasRead {
                 Section {
-                    Text("This system has no Secure Shell server that Settings can turn on. That takes OpenSSH, run by systemd.")
+                    Text("This system has no Secure Shell server that Settings can turn on. That takes OpenSSH, run by systemd or sshctl.")
                         .font(.footnote)
                         .foregroundStyle(Color.secondary)
                         .accessibilityIdentifier("ssh-note")
