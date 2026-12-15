@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Lets pkexec run core-apps-account for anyone, without asking: it changes
+     only the account of whoever calls it, and asks for their password itself
+     before it sets another. So it works where there's no authentication agent
+     or login session, too. -->
+<policyconfig>
+  <vendor>CoreApps</vendor>
+  <vendor_url>https://github.com/MillerTechnologyPeru/swift-linux-core-apps</vendor_url>
+  <action id="org.pureswift.coreapps.account">
+    <description>Change your own account</description>
+    <message>Authentication is required to change your account</message>
+    <defaults>
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@CMAKE_INSTALL_PREFIX@/libexec/core-apps-account</annotate>
+  </action>
+</policyconfig>
