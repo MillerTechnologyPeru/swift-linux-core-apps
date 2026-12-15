@@ -13,6 +13,12 @@ public extension DesktopValues {
     static let appSwitcherNamespace = "org.gnome.shell.app-switcher"
 
     static let interfaceNamespace = "org.gnome.desktop.interface"
+
+    /// The dock's, the desktop's own.
+    static let dockNamespace = "org.pureswift.cacao.dock"
+
+    /// The parts of the desktop's effects with a setting of their own.
+    static let effectsNamespace = "org.pureswift.cacao.effects"
 }
 
 public extension DesktopKey<Bool> {
@@ -25,6 +31,14 @@ public extension DesktopKey<Bool> {
 
     /// Whether spaces come as they're used.
     static let spacesAreDynamic = DesktopKey(DesktopValues.windowsNamespace, "dynamic-workspaces")
+
+    /// Whether the dock is out of the way until the pointer is at the bottom
+    /// of the screen.
+    static let hidesDock = DesktopKey(DesktopValues.dockNamespace, "autohide")
+
+    /// Whether what's behind the dock and the menu bar is blurred, while the
+    /// desktop has effects.
+    static let blursBackground = DesktopKey(DesktopValues.effectsNamespace, "blur")
 
     /// Whether Command-Tab has only the apps of the space shown.
     static let switchesWithinSpace = DesktopKey(DesktopValues.appSwitcherNamespace, "current-workspace-only")
