@@ -15,10 +15,10 @@
 //
 // On Cacao it also draws the desktop, as the session starts it: the
 // wallpaper and the Desktop folder's icons, in the background layer of the
-// screen. A PNG named with `--wallpaper` is drawn instead of the one chosen
+// screen. A picture named with `--wallpaper` is drawn instead of the one chosen
 // from the desktop's menu.
 //
-//     files --desktop [--wallpaper image.png]
+//     files --desktop [--wallpaper image.jpg]
 //
 // It is also the desktop portal's file chooser, which D-Bus starts with
 // `--file-chooser` for an app's request (`--desktop` serves it too):
