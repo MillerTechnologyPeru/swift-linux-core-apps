@@ -24,34 +24,34 @@ import DBus
                 "xkb-options": .strings(["compose:ralt"]),
             ],
         ])
-        #expect(appearance.input[.mouseSpeed] == 0.5)
-        #expect(appearance.input[.touchpadSpeed] == -1)
-        #expect(appearance.input[.mouseAcceleration] == .off)
-        #expect(appearance.input[.secondaryClick] == .areas)
-        #expect(appearance.input[.touchpadUse] == .withoutMouse)
-        #expect(appearance.input[.inputSources] == [InputSource(name: "us"), InputSource(kind: "ibus", name: "anthy")])
-        #expect(appearance.input[.keyboardOptions]?[group: "compose"] == "ralt")
+        #expect(appearance.values[.mouseSpeed] == 0.5)
+        #expect(appearance.values[.touchpadSpeed] == -1)
+        #expect(appearance.values[.mouseAcceleration] == .off)
+        #expect(appearance.values[.secondaryClick] == .areas)
+        #expect(appearance.values[.touchpadUse] == .withoutMouse)
+        #expect(appearance.values[.inputSources] == [InputSource(name: "us"), InputSource(kind: "ibus", name: "anthy")])
+        #expect(appearance.values[.keyboardOptions]?[group: "compose"] == "ralt")
         // Not served, so not known.
-        #expect(appearance.input[.tapToClick] == nil)
-        #expect(appearance.input.has(InputSettings.mouseNamespace))
-        #expect(!appearance.input.has(InputSettings.keyboardNamespace))
+        #expect(appearance.values[.tapToClick] == nil)
+        #expect(appearance.values.has(DesktopValues.mouseNamespace))
+        #expect(!appearance.values.has(DesktopValues.keyboardNamespace))
     }
 
     @Test func followsChanges() {
         var appearance = DesktopAppearance()
-        let touchpad = InputSettings.touchpadNamespace
+        let touchpad = DesktopValues.touchpadNamespace
         let isNew = appearance.apply(namespace: touchpad, key: "tap-to-click", value: .bool(true))
         let isNewAgain = appearance.apply(namespace: touchpad, key: "tap-to-click", value: .bool(true))
-        let isOther = appearance.apply(namespace: "org.gnome.desktop.sound", key: "theme", value: .string("x"))
+        let isOther = appearance.apply(namespace: "org.gnome.desktop.a11y", key: "theme", value: .string("x"))
         #expect(isNew)
         #expect(!isNewAgain)
         #expect(!isOther)
-        #expect(appearance.input[.tapToClick] == true)
+        #expect(appearance.values[.tapToClick] == true)
         // A value of another type, or one that isn't known, isn't one.
         appearance.apply(namespace: touchpad, key: "tap-to-click", value: .string("yes"))
         appearance.apply(namespace: touchpad, key: "click-method", value: .string("shout"))
-        #expect(appearance.input[.tapToClick] == nil)
-        #expect(appearance.input[.secondaryClick] == nil)
+        #expect(appearance.values[.tapToClick] == nil)
+        #expect(appearance.values[.secondaryClick] == nil)
     }
 
     @Test func anOptionReplacesItsGroups() {
@@ -77,7 +77,7 @@ import DBus
     }
 
     @Test func findsWhatHasTheKeys() {
-        var input = InputSettings()
+        var input = DesktopValues()
         input[.shortcut(.showApps)] = [ShortcutKeys("<Super>space")]
         input[.customShortcuts] = [CustomShortcut(name: "Terminal", command: "foot", keys: ShortcutKeys("<Super>t"))]
         #expect(input.owner(of: ShortcutKeys("<Super>space")) == .action(.showApps))
