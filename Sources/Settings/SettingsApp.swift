@@ -35,21 +35,7 @@ public struct SettingsApp: App {
 /// other at a phone's width.
 struct SettingsView: View {
 
-    @State private var model = SettingsModel()
-
-    @State private var wifi = WiFiModel()
-
-    @State private var bluetooth = BluetoothModel()
-
-    @State private var displays = DisplaysModel()
-
-    @State private var pointers = PointersModel()
-
-    @State private var sound = SoundModel()
-
-    @State private var power = PowerModel()
-
-    @State private var about = AboutModel()
+    @State private var models = PaneModels()
 
     @State private var query = ""
 
@@ -64,7 +50,7 @@ struct SettingsView: View {
                     Section(group.title) {
                         ForEach(group.panes) { pane in
                             NavigationLink {
-                                PaneView(pane: pane, model: model, wifi: wifi, bluetooth: bluetooth, displays: displays, pointers: pointers, sound: sound, power: power, about: about)
+                                PaneView(pane: pane, models: models)
                             } label: {
                                 Label(pane.title, systemImage: pane.symbolName)
                                     .frame(minHeight: Metrics.minimumTarget)
@@ -76,21 +62,42 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
         } detail: {
-            PaneView(pane: .appearance, model: model, wifi: wifi, bluetooth: bluetooth, displays: displays, pointers: pointers, sound: sound, power: power, about: about)
+            PaneView(pane: .appearance, models: models)
         }
         .task {
-            await model.start()
+            await models.settings.start()
         }
         .alert("Couldn't Change That", isPresented: problemIsShown) {
-            Button("OK") { model.problem = nil }
+            Button("OK") { models.settings.problem = nil }
         } message: {
-            Text(model.problem ?? "")
+            Text(models.settings.problem ?? "")
         }
     }
 
     private var problemIsShown: Binding<Bool> {
-        Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })
+        Binding(get: { models.settings.problem != nil }, set: { if !$0 { models.settings.problem = nil } })
     }
+}
+
+/// What each pane knows, kept while another one is shown.
+@MainActor
+final class PaneModels {
+
+    let settings = SettingsModel()
+
+    let wifi = WiFiModel()
+
+    let bluetooth = BluetoothModel()
+
+    let displays = DisplaysModel()
+
+    let pointers = PointersModel()
+
+    let sound = SoundModel()
+
+    let power = PowerModel()
+
+    let about = AboutModel()
 }
 
 /// A pane, or what it will be.
@@ -98,42 +105,30 @@ struct PaneView: View {
 
     let pane: SettingsPane
 
-    let model: SettingsModel
+    let models: PaneModels
 
-    let wifi: WiFiModel
-
-    let bluetooth: BluetoothModel
-
-    let displays: DisplaysModel
-
-    let pointers: PointersModel
-
-    let sound: SoundModel
-
-    let power: PowerModel
-
-    let about: AboutModel
+    private var settings: SettingsModel { models.settings }
 
     var body: some View {
         switch pane {
         case .wifi:
-            WiFiView(model: wifi)
+            WiFiView(model: models.wifi)
         case .bluetooth:
-            BluetoothView(model: bluetooth)
+            BluetoothView(model: models.bluetooth)
         case .displays:
-            DisplaysView(model: displays)
+            DisplaysView(model: models.displays, settings: settings)
         case .mouse:
-            MouseView(model: pointers, settings: model)
+            MouseView(model: models.pointers, settings: settings)
         case .keyboard:
-            KeyboardView(settings: model)
+            KeyboardView(settings: settings)
         case .sound:
-            SoundView(model: sound, settings: model)
+            SoundView(model: models.sound, settings: settings)
         case .power:
-            PowerView(model: power, settings: model)
+            PowerView(model: models.power, settings: settings)
         case .appearance:
-            AppearanceView(model: model)
+            AppearanceView(model: settings)
         case .about:
-            AboutView(model: about)
+            AboutView(model: models.about)
         case .defaultApps:
             EmptyState(
                 "Not Here Yet",
