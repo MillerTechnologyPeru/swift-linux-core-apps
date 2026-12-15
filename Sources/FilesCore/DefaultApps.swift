@@ -125,7 +125,7 @@ public struct DefaultApps: Sendable {
         if let folder = environment["XDG_CONFIG_HOME"], folder.hasPrefix("/") {
             return URL(fileURLWithPath: folder, isDirectory: true)
         }
-        let home = environment["HOME"].map { URL(fileURLWithPath: $0, isDirectory: true) } ?? FileManager.default.homeDirectoryForCurrentUser
+        let home = URL(fileURLWithPath: environment["HOME"] ?? NSHomeDirectory(), isDirectory: true)
         return home.appendingPathComponent(".config", isDirectory: true)
     }
 
