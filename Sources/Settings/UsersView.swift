@@ -22,6 +22,21 @@ final class UsersModel {
     /// Whether the service is there to change anything.
     private(set) var canChange = false
 
+    /// What changes whoever's logged in without the service, if it's
+    /// installed.
+    private let own = OwnAccountClient.installed()
+
+    /// Whether someone's password, name and number can be changed here.
+    func canChangeDetails(of user: UserAccount) -> Bool {
+        canChange || isOwn(user)
+    }
+
+    /// Whether it's done without the service, which knows no numbers and
+    /// asks for no current password.
+    func isOwn(_ user: UserAccount) -> Bool {
+        own != nil && user.id == current
+    }
+
     private(set) var hasRead = false
 
     var problem: String?
@@ -53,11 +68,17 @@ final class UsersModel {
     }
 
     func refresh() async {
-        guard let client else { return }
-        let users = await client.read()
+        // As the system has it now: whoever's logged in can change it
+        // without the service.
+        let own = UserAccount.current()
+        var users = await client?.read()
         canChange = users != nil
         hasRead = true
-        if let users, users != self.users { self.users = users }
+        if let index = users?.firstIndex(where: { $0.id == own.id }) {
+            users?[index].phoneNumber = own.phoneNumber
+        }
+        let all = users ?? [own]
+        if all != self.users { self.users = all }
     }
 
     /// Whether someone's the only one who may change the system, and so
@@ -72,6 +93,33 @@ final class UsersModel {
             do {
                 try await make(client)
             } catch SystemChangeFailure.cancelled {
+            } catch {
+                problem = "\(error)"
+            }
+            await refresh()
+        }
+    }
+
+    /// Changes the password of whoever's logged in, and says why it
+    /// couldn't be.
+    func changeOwnPassword(_ password: String, current: String) async -> String? {
+        do {
+            try await own?.setPassword(password, current: current)
+            return nil
+        } catch {
+            return "\(error)"
+        }
+    }
+
+    /// Changes someone's name, and the number of whoever's logged in.
+    func setDetails(fullName: String, phoneNumber: String, of user: UserAccount) {
+        guard fullName != user.fullName || phoneNumber != user.phoneNumber else { return }
+        guard isOwn(user), let own else {
+            return change { try await $0.setFullName(fullName, of: user) }
+        }
+        Task {
+            do {
+                try await own.setDetails(fullName: fullName, phoneNumber: phoneNumber)
             } catch {
                 problem = "\(error)"
             }
@@ -126,7 +174,7 @@ struct UsersView: View {
                                     .foregroundStyle(Color.secondary)
                             }
                             Spacer(minLength: 0)
-                            if model.canChange {
+                            if model.canChangeDetails(of: user) {
                                 Image(systemName: "chevron.right")
                                     .font(.footnote)
                                     .foregroundStyle(Color.secondary)
@@ -136,7 +184,7 @@ struct UsersView: View {
                         .contentShape(Rectangle())
                     }
                     .plainButton()
-                    .disabled(!model.canChange)
+                    .disabled(!model.canChangeDetails(of: user))
                     .accessibilityIdentifier("user-\(user.name)")
                 }
                 if model.canChange {
@@ -144,7 +192,7 @@ struct UsersView: View {
                         .accessibilityIdentifier("add-user")
                 }
             } footer: {
-                if model.hasRead, !model.canChange {
+                if model.hasRead, !model.users.contains(where: model.canChangeDetails) {
                     Text("This system doesn't have the accounts service, so accounts can't be changed here.")
                 }
             }
@@ -237,6 +285,8 @@ private struct UserSheet: View {
 
     @State private var fullName = ""
 
+    @State private var phoneNumber = ""
+
     @State private var isImporting = false
 
     var body: some View {
@@ -244,6 +294,8 @@ private struct UserSheet: View {
             switch page {
             case .account:
                 account
+            case .password where model.isOwn(user):
+                OwnPasswordForm(model: model) { page = .account }
             case .password:
                 PasswordForm(user: user, isOwn: user.id == model.current) { change in
                     page = .account
@@ -256,7 +308,10 @@ private struct UserSheet: View {
                 removal
             }
         }
-        .onAppear { fullName = user.fullName }
+        .onAppear {
+            fullName = user.fullName
+            phoneNumber = user.phoneNumber
+        }
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.png, .jpeg]) { result in
             if case let .success(file) = result {
                 model.setPicture(file, of: user)
@@ -270,9 +325,11 @@ private struct UserSheet: View {
                 Section {
                     HStack(spacing: 12) {
                         UserPicture(user: user, size: 64)
-                        Button("Choose Picture…") { isImporting = true }
-                            .accessibilityIdentifier("user-picture")
-                        if user.picture != nil {
+                        if model.canChange {
+                            Button("Choose Picture…") { isImporting = true }
+                                .accessibilityIdentifier("user-picture")
+                        }
+                        if model.canChange, user.picture != nil {
                             Button("Remove") {
                                 let user = user
                                 model.change { try await $0.setPicture(nil, of: user) }
@@ -284,23 +341,41 @@ private struct UserSheet: View {
                         Text("Name")
                         TextField("Name", text: $fullName)
                             .multilineTextAlignment(.trailing)
-                            .onSubmit(rename)
+                            .onSubmit(save)
                             .accessibilityIdentifier("user-full-name")
                     }
                     .frame(minHeight: Metrics.minimumTarget)
+                    if model.isOwn(user) {
+                        HStack {
+                            Text("Phone Number")
+                            TextField("None", text: $phoneNumber)
+                                .multilineTextAlignment(.trailing)
+                                .onSubmit(save)
+                                .accessibilityIdentifier("user-phone-number")
+                        }
+                        .frame(minHeight: Metrics.minimumTarget)
+                    }
                     InfoRow(title: "Login Name", value: user.name)
+                } footer: {
+                    if let detailsProblem {
+                        Text(detailsProblem)
+                    }
                 }
                 Section {
                     ChoiceRow(title: "Password", value: passwordTitle) { page = .password }
                         .accessibilityIdentifier("user-password")
-                    Toggle("Administrator", isOn: isAdministrator)
-                        .frame(minHeight: Metrics.minimumTarget)
-                        .disabled(model.isLastAdministrator(user))
-                        .accessibilityIdentifier("user-administrator")
+                    if model.canChange {
+                        Toggle("Administrator", isOn: isAdministrator)
+                            .frame(minHeight: Metrics.minimumTarget)
+                            .disabled(model.isLastAdministrator(user))
+                            .accessibilityIdentifier("user-administrator")
+                    }
                 } footer: {
-                    Text(model.isLastAdministrator(user)
-                        ? "Someone has to be an administrator, who can change what everyone shares, and nobody else is."
-                        : "An administrator can change what everyone shares: the system, other people's accounts, and more.")
+                    if model.canChange {
+                        Text(model.isLastAdministrator(user)
+                            ? "Someone has to be an administrator, who can change what everyone shares, and nobody else is."
+                            : "An administrator can change what everyone shares: the system, other people's accounts, and more.")
+                    }
                 }
                 if user.id != model.current {
                     Section {
@@ -314,9 +389,10 @@ private struct UserSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
-                        rename()
+                        save()
                         done()
                     }
+                    .disabled(detailsProblem != nil)
                     .accessibilityIdentifier("user-done")
                 }
             }
@@ -349,11 +425,16 @@ private struct UserSheet: View {
         done()
     }
 
-    private func rename() {
-        let name = fullName.trimmingCharacters(in: .whitespaces)
-        guard name != user.fullName else { return }
-        let user = user
-        model.change { try await $0.setFullName(name, of: user) }
+    private var detailsProblem: String? {
+        UserAccount.problem(withFullName: fullName) ?? UserAccount.problem(withPhoneNumber: phoneNumber)
+    }
+
+    private func save() {
+        guard detailsProblem == nil else { return }
+        model.setDetails(
+            fullName: fullName.trimmingCharacters(in: .whitespaces),
+            phoneNumber: phoneNumber.trimmingCharacters(in: .whitespaces), of: user
+        )
     }
 
     private var passwordTitle: String {
@@ -418,6 +499,69 @@ private struct PasswordForm: View {
         .padding(Metrics.screenPadding)
         .frame(minWidth: 320)
         .onAppear { isFocused = true }
+    }
+}
+
+/// A new password for whoever's logged in, who has to know the one they
+/// have.
+private struct OwnPasswordForm: View {
+
+    let model: UsersModel
+
+    let done: () -> Void
+
+    @State private var current = ""
+
+    @State private var password = ""
+
+    @State private var again = ""
+
+    @State private var isChanging = false
+
+    @State private var problem: String?
+
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Change Your Password")
+                .font(.headline)
+            SecureField("Current Password", text: $current)
+                .focused($isFocused)
+                .accessibilityIdentifier("password-current")
+            PasswordFields(password: $password, again: $again)
+            if let problem {
+                Text(problem)
+                    .font(.footnote)
+                    .foregroundStyle(Color.red)
+                    .accessibilityIdentifier("password-problem")
+            }
+            HStack {
+                Spacer()
+                Button("Cancel", action: done)
+                Button(isChanging ? "Changing…" : "Change", action: change)
+                    .disabled(isChanging || UserAccount.problem(withPassword: password, again: again) != nil)
+                    .accessibilityIdentifier("password-done")
+            }
+        }
+        .padding(Metrics.screenPadding)
+        .frame(minWidth: 320)
+        .onAppear { isFocused = true }
+    }
+
+    private func change() {
+        isChanging = true
+        problem = nil
+        Task {
+            problem = await model.changeOwnPassword(password, current: current)
+            isChanging = false
+            if problem == nil {
+                done()
+            } else {
+                current = ""
+                isFocused = true
+            }
+        }
     }
 }
 
