@@ -67,7 +67,7 @@ struct MouseView: View {
         Group {
             if model.isConnecting {
                 ProgressView()
-            } else if !settings.appearance.input.has(InputSettings.mouseNamespace) {
+            } else if !settings.appearance.values.has(DesktopValues.mouseNamespace) {
                 EmptyState("Not Available", message: settings.note ?? "This desktop doesn't have settings for the mouse and touchpad.")
             } else {
                 form
@@ -198,9 +198,9 @@ struct MouseView: View {
     }
 
     /// On is the device's own, which is to accelerate.
-    private func acceleration(_ key: InputKey<PointerAcceleration>) -> Binding<Bool> {
+    private func acceleration(_ key: DesktopKey<PointerAcceleration>) -> Binding<Bool> {
         Binding(
-            get: { settings.appearance.input[key]?.isOn ?? true },
+            get: { settings.appearance.values[key]?.isOn ?? true },
             set: { settings.set(key, to: $0 ? .automatic : .off) }
         )
     }
@@ -208,7 +208,7 @@ struct MouseView: View {
     /// Turning a method on turns the other off.
     private var edgeScrolling: Binding<Bool> {
         Binding(
-            get: { settings.appearance.input[.edgeScrolling] ?? false },
+            get: { settings.appearance.values[.edgeScrolling] ?? false },
             set: { settings.set($0 ? .edgeScrolling : .twoFingerScrolling, to: true) }
         )
     }
