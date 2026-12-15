@@ -63,7 +63,7 @@ public struct DesktopValues: Hashable, Sendable {
     /// Every namespace a key is in, as `ReadAll` is asked for them.
     public static let namespaces = [
         mouseNamespace, touchpadNamespace, pointingStickNamespace, keyboardNamespace, inputSourcesNamespace,
-        shortcutsNamespace, soundNamespace, "org.pureswift.cacao.sound",
+        shortcutsNamespace, soundNamespace, "org.pureswift.cacao.sound", nightLightNamespace,
     ]
 }
 
