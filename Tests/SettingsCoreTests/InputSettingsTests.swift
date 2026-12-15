@@ -65,6 +65,33 @@ import DBus
     }
 }
 
+// MARK: - Shortcuts
+
+@Suite struct KeyboardShortcutTests {
+
+    @Test func keysInWords() {
+        #expect(ShortcutKeys("<Shift><Super>q").title == "Shift-Super-Q")
+        #expect(ShortcutKeys("<Control>space").title == "Control-Space")
+        #expect(ShortcutKeys("F11").title == "F11")
+        #expect(ShortcutKeys("XF86Tools").title == "Tools")
+    }
+
+    @Test func findsWhatHasTheKeys() {
+        var input = InputSettings()
+        input[.shortcut(.showApps)] = [ShortcutKeys("<Super>space")]
+        input[.customShortcuts] = [CustomShortcut(name: "Terminal", command: "foot", keys: ShortcutKeys("<Super>t"))]
+        #expect(input.owner(of: ShortcutKeys("<Super>space")) == .action(.showApps))
+        #expect(input.owner(of: ShortcutKeys("<Super>t")) == .custom(0, name: "Terminal"))
+        #expect(input.owner(of: ShortcutKeys("<Super>x")) == nil)
+    }
+
+    @Test func everyActionIsListedOnce() {
+        let listed = ShortcutAction.groups.flatMap(\.actions)
+        #expect(listed.count == ShortcutAction.allCases.count)
+        #expect(Set(listed) == Set(ShortcutAction.allCases))
+    }
+}
+
 // MARK: - Layouts
 
 @Suite struct KeyboardLayoutCatalogTests {
@@ -136,6 +163,7 @@ import DBus
 @Test func inputValuesCrossTheBus() {
     let values: [SettingValue] = [
         .double(-0.5), .strings(["a"]), .strings([]), .stringPairs([.init("xkb", "us")]), .stringPairs([]),
+        .stringTriples([.init("Terminal", "foot", "<Super>t")]), .stringTriples([]),
     ]
     for value in values {
         #expect(SettingValue(value.variant) == value)
