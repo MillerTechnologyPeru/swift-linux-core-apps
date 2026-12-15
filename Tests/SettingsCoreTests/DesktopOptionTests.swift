@@ -111,3 +111,13 @@ private func temporaryFolder() throws -> URL {
     keyboard.level = 0
     #expect(keyboard.brightness == 0)
 }
+
+@Test func theDockAndBlurAreTheDesktopsOwn() {
+    var values = DesktopValues()
+    #expect(!values.has(DesktopValues.dockNamespace) && !values.has(DesktopValues.effectsNamespace))
+    let takesDock = values.apply(namespace: "org.pureswift.cacao.dock", key: "autohide", value: .bool(true))
+    let takesBlur = values.apply(namespace: "org.pureswift.cacao.effects", key: "blur", value: .bool(false))
+    #expect(takesDock && takesBlur)
+    #expect(values[.hidesDock] == true)
+    #expect(values[.blursBackground] == false)
+}
