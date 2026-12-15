@@ -37,6 +37,25 @@ public extension SettingValue {
                 return nil
             }
             self = .color(red: components[0], green: components[1], blue: components[2])
+        case let .double(value):
+            self = .double(value)
+        case let .array(array) where array.type == .string:
+            self = .strings(array.compactMap(\.stringValue))
+        case let .array(array) where array.type == Self.pairType:
+            self = .stringPairs(array.compactMap { element in
+                guard case let .struct(pair) = element, pair.count == 2,
+                      case let .string(first) = pair[0], case let .string(second) = pair[1]
+                else { return nil }
+                return StringPair(first, second)
+            })
+        case let .array(array) where array.type == Self.tripleType:
+            self = .stringTriples(array.compactMap { element in
+                guard case let .struct(triple) = element, triple.count == 3,
+                      case let .string(first) = triple[0], case let .string(second) = triple[1],
+                      case let .string(third) = triple[2]
+                else { return nil }
+                return StringTriple(first, second, third)
+            })
         default:
             return nil
         }
@@ -56,7 +75,30 @@ public extension SettingValue {
         case let .color(red, green, blue):
             // Three doubles always make a structure.
             .struct(DBusMessageArgument.Structure([.double(red), .double(green), .double(blue)])!)
+        case let .double(value):
+            .double(value)
+        case let .strings(values):
+            // As strings always make an array of them, and pairs below.
+            .array(DBusMessageArgument.Array(type: .string, values.map { .string($0) })!)
+        case let .stringPairs(pairs):
+            .array(DBusMessageArgument.Array(type: Self.pairType, pairs.map {
+                .struct(DBusMessageArgument.Structure([.string($0.first), .string($0.second)])!)
+            })!)
+        case let .stringTriples(triples):
+            .array(DBusMessageArgument.Array(type: Self.tripleType, triples.map {
+                .struct(DBusMessageArgument.Structure([.string($0.first), .string($0.second), .string($0.third)])!)
+            })!)
         }
+    }
+
+    /// `(ss)`.
+    private static var pairType: DBusSignature.ValueType {
+        .struct(DBusSignature.StructureType([.string, .string])!)
+    }
+
+    /// `(sss)`.
+    private static var tripleType: DBusSignature.ValueType {
+        .struct(DBusSignature.StructureType([.string, .string, .string])!)
     }
 
     /// The value in a variant, as `Set` takes it.

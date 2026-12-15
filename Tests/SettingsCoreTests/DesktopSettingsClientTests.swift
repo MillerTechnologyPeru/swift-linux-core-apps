@@ -68,6 +68,19 @@ struct DesktopSettingsClientTests {
         }
     }
 
+    @Test func everyOneOfManyChangesAtOnceIsAnswered() async throws {
+        try await withDesktop(.init(portal: true, backend: true, service: true)) { client, _ in
+            try await withThrowingTaskGroup(of: Void.self) { group in
+                for round in 0..<100 {
+                    group.addTask {
+                        try await client.set(.cursorSize, to: .int32(Int32(24 + round % 24)))
+                    }
+                }
+                try await group.waitForAll()
+            }
+        }
+    }
+
     @Test func hearsChangesWithNoPortal() async throws {
         try await withDesktop(.init(portal: false, backend: true, service: true)) { client, _ in
             let changes = try await client.changes()
@@ -260,7 +273,7 @@ struct DesktopSettingsClientTests {
         // Read wraps a value in two variants.
         .init(key: .string("contrast"), value: .variant(.init(.variant(.init(.uint32(1)))))),
         // A type no setting has is left out.
-        .init(key: .string("reduced-motion"), value: .variant(.init(.double(1)))),
+        .init(key: .string("reduced-motion"), value: .variant(.init(.byte(1)))),
     ])!
     let reply = DBusMessageArgument.dictionary(DBusMessageArgument.Dictionary(
         keyType: .string,

@@ -43,18 +43,26 @@ struct SettingsView: View {
 
     @State private var displays = DisplaysModel()
 
+    @State private var pointers = PointersModel()
+
     @State private var power = PowerModel()
 
     @State private var about = AboutModel()
 
+    @State private var query = ""
+
     var body: some View {
         NavigationSplitView {
             List {
-                ForEach(SettingsPane.groups, id: \.title) { group in
+                // A row, as the sidebar's title bar has no room for a field.
+                TextField("Search", text: $query)
+                    .frame(minHeight: Metrics.minimumTarget)
+                    .accessibilityIdentifier("pane-search")
+                ForEach(SettingsPane.groups(matching: query), id: \.title) { group in
                     Section(group.title) {
                         ForEach(group.panes) { pane in
                             NavigationLink {
-                                PaneView(pane: pane, model: model, wifi: wifi, bluetooth: bluetooth, displays: displays, power: power, about: about)
+                                PaneView(pane: pane, model: model, wifi: wifi, bluetooth: bluetooth, displays: displays, pointers: pointers, power: power, about: about)
                             } label: {
                                 Label(pane.title, systemImage: pane.symbolName)
                                     .frame(minHeight: Metrics.minimumTarget)
@@ -66,7 +74,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
         } detail: {
-            PaneView(pane: .appearance, model: model, wifi: wifi, bluetooth: bluetooth, displays: displays, power: power, about: about)
+            PaneView(pane: .appearance, model: model, wifi: wifi, bluetooth: bluetooth, displays: displays, pointers: pointers, power: power, about: about)
         }
         .task {
             await model.start()
@@ -96,6 +104,8 @@ struct PaneView: View {
 
     let displays: DisplaysModel
 
+    let pointers: PointersModel
+
     let power: PowerModel
 
     let about: AboutModel
@@ -108,6 +118,10 @@ struct PaneView: View {
             BluetoothView(model: bluetooth)
         case .displays:
             DisplaysView(model: displays)
+        case .mouse:
+            MouseView(model: pointers, settings: model)
+        case .keyboard:
+            KeyboardView(settings: model)
         case .power:
             PowerView(model: power, settings: model)
         case .appearance:

@@ -278,6 +278,6 @@ let served: [String: [String: SettingValue]] = [
     let listed = SettingsPane.groups.flatMap(\.panes)
     #expect(listed.count == SettingsPane.allCases.count)
     #expect(Set(listed) == Set(SettingsPane.allCases))
-    #expect(SettingsPane.allCases.filter(\.isAvailable) == [.wifi, .bluetooth, .displays, .power, .appearance, .about])
+    #expect(SettingsPane.allCases.filter(\.isAvailable) == [.wifi, .bluetooth, .displays, .mouse, .keyboard, .power, .appearance, .about])
     #expect(SettingsPane.allCases.allSatisfy { $0.isAvailable == ($0.plannedService == nil) })
 }

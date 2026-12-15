@@ -69,6 +69,17 @@ public enum DesktopBus {
 
     /// `ScaleScreen(s screen, d scale)`.
     public static let scaleScreen = DBusMember(rawValue: "ScaleScreen")!
+
+    /// `RecordShortcut() -> s keys`: the next keys pressed, such as
+    /// `<Super>t`, or an empty string for none.
+    public static let recordShortcut = DBusMember(rawValue: "RecordShortcut")!
+
+    /// `GetPointingDevices() -> as kinds`: those of `mouse`, `touchpad` and
+    /// `pointing-stick` that are connected.
+    public static let getPointingDevices = DBusMember(rawValue: "GetPointingDevices")!
+
+    /// The signal with the same, when they change.
+    public static let pointingDevicesChanged = DBusMember(rawValue: "PointingDevicesChanged")!
 }
 
 #endif
