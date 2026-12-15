@@ -8,7 +8,7 @@
 import DBus
 
 /// Where the system's services are on the system bus: NetworkManager for
-/// Wi-Fi, BlueZ for Bluetooth, power-profiles-daemon and UPower for
+/// Wi-Fi and the network, BlueZ for Bluetooth, power-profiles-daemon and UPower for
 /// power, and hostname1 for the computer's name. The panes for them ask these directly, as the shell's menu bar
 /// does.
 public enum SystemBus {

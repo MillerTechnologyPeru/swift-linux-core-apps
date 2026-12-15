@@ -150,6 +150,27 @@ struct WiFiView: View {
 
     let model: WiFiModel
 
+    /// The hotspot, and what's saved for each network.
+    let network: NetworkModel
+
+    private enum Sheet: Identifiable {
+        case details(WiFiNetwork)
+        case share(name: String, text: String)
+        case hidden
+        case hotspot(name: String, password: String)
+
+        var id: String {
+            switch self {
+            case let .details(network): "details-" + network.ssid
+            case let .share(name, _): "share-" + name
+            case .hidden: "hidden"
+            case .hotspot: "hotspot"
+            }
+        }
+    }
+
+    @State private var sheet: Sheet?
+
     var body: some View {
         let state = model.state
         Form {
@@ -165,14 +186,26 @@ struct WiFiView: View {
                     Toggle("Wi-Fi", isOn: isEnabled)
                         .accessibilityIdentifier("wifi-enabled")
                 }
-                if state.isEnabled {
+                if state.isEnabled, let hotspot = network.state.hotspot {
+                    self.hotspot(hotspot)
+                }
+                if state.isEnabled, network.state.hotspot?.isOn != true {
                     Section {
                         if state.networks.isEmpty {
                             Text(model.hasRead ? "Looking for networks…" : "")
                                 .foregroundStyle(Color.secondary)
                         }
                         ForEach(state.networks) { network in
-                            NetworkRow(network: network, isJoining: model.joining == network.ssid, model: model)
+                            NetworkRow(network: network, isJoining: model.joining == network.ssid, model: model) {
+                                sheet = .details(network)
+                            } share: {
+                                share(network.ssid, network.saved)
+                            }
+                        }
+                        if network.state.wifiDevice != nil {
+                            Button("Join Another Network…") { sheet = .hidden }
+                                .disabled(network.isBusy)
+                                .accessibilityIdentifier("join-hidden")
                         }
                     } header: {
                         Text("Networks")
@@ -185,6 +218,29 @@ struct WiFiView: View {
         .navigationTitle("Wi-Fi")
         .task {
             await model.start()
+            await network.start()
+        }
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case let .details(chosen):
+                ConnectionSheet(title: chosen.ssid, saved: chosen.saved ?? "/", canForget: false, model: network) { self.sheet = nil }
+            case let .share(name, text):
+                ShareNetworkSheet(name: name, text: text) { self.sheet = nil }
+            case .hidden:
+                HiddenNetworkSheet { joined in
+                    self.sheet = nil
+                    if let joined {
+                        network.joinHidden(name: joined.name, security: joined.security, password: joined.password)
+                    }
+                }
+            case let .hotspot(name, password):
+                HotspotSheet(leaves: state.networks.first(where: \.isActive)?.ssid, name: name, password: password) { chosen in
+                    self.sheet = nil
+                    if let chosen {
+                        network.startHotspot(name: chosen.name, password: chosen.password)
+                    }
+                }
+            }
         }
         .sheet(item: asking) { network in
             WiFiPasswordSheet(network: network) { password in
@@ -195,9 +251,55 @@ struct WiFiView: View {
             }
         }
         .alert("Wi-Fi", isPresented: problemIsShown) {
-            Button("OK") { model.problem = nil }
+            Button("OK") {
+                model.problem = nil
+                network.problem = nil
+            }
         } message: {
-            Text(model.problem ?? "")
+            Text(model.problem ?? network.problem ?? "")
+        }
+    }
+
+    private func hotspot(_ hotspot: Hotspot) -> some View {
+        Section {
+            Toggle("Hotspot", isOn: Binding(get: { hotspot.isOn }, set: { isOn in
+                if isOn {
+                    ask(hotspot)
+                } else {
+                    network.stopHotspot()
+                }
+            }))
+            .frame(minHeight: Metrics.minimumTarget)
+            .disabled(network.isBusy)
+            .accessibilityIdentifier("hotspot")
+            if hotspot.isOn {
+                InfoRow(title: "Name", value: hotspot.name)
+                Button("Share…") { share(hotspot.name, hotspot.saved) }
+                    .accessibilityIdentifier("share-hotspot")
+            }
+        } footer: {
+            Text(hotspot.isOn
+                ? "This computer is a Wi-Fi network of its own, so it isn't on another."
+                : "Others nearby can use this computer's connection.")
+        }
+    }
+
+    /// Asks what the hotspot's called, with what it was the last time.
+    private func ask(_ hotspot: Hotspot) {
+        Task {
+            var password = Hotspot.newPassword()
+            if let saved = hotspot.saved, let old = await network.password(of: saved) { password = old }
+            let name = hotspot.name.isEmpty ? ComputerNameClient.hostname() ?? "Hotspot" : hotspot.name
+            sheet = .hotspot(name: name, password: password)
+        }
+    }
+
+    private func share(_ name: String, _ saved: String?) {
+        guard let saved else { return }
+        Task {
+            if let text = await network.shareText(name: name, saved: saved) {
+                sheet = .share(name: name, text: text)
+            }
         }
     }
 
@@ -210,7 +312,12 @@ struct WiFiView: View {
     }
 
     private var problemIsShown: Binding<Bool> {
-        Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })
+        Binding(get: { model.problem != nil || network.problem != nil }, set: { isShown in
+            if !isShown {
+                model.problem = nil
+                network.problem = nil
+            }
+        })
     }
 }
 
@@ -223,6 +330,10 @@ private struct NetworkRow: View {
     let isJoining: Bool
 
     let model: WiFiModel
+
+    let details: () -> Void
+
+    let share: () -> Void
 
     var body: some View {
         // The buttons under the name, so both fit a phone's width.
@@ -259,6 +370,12 @@ private struct NetworkRow: View {
                             .accessibilityIdentifier("leave-\(network.ssid)")
                     }
                     if network.saved != nil {
+                        Button("Details…", action: details)
+                            .accessibilityIdentifier("details-\(network.ssid)")
+                        if network.security != .other {
+                            Button("Share…", action: share)
+                                .accessibilityIdentifier("share-\(network.ssid)")
+                        }
                         Button("Forget") { model.forget(network) }
                             .accessibilityIdentifier("forget-\(network.ssid)")
                     }

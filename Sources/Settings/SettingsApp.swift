@@ -99,6 +99,8 @@ final class PaneModels {
 
     let apps = AppsModel()
 
+    let network = NetworkModel()
+
     let clock = ClockModel()
 
     let language = LanguageModel()
@@ -122,7 +124,9 @@ struct PaneView: View {
     var body: some View {
         switch pane {
         case .wifi:
-            WiFiView(model: models.wifi)
+            WiFiView(model: models.wifi, network: models.network)
+        case .network:
+            NetworkView(model: models.network, settings: settings)
         case .bluetooth:
             BluetoothView(model: models.bluetooth)
         case .displays:

@@ -12,8 +12,8 @@ followed here, which GTK apps read too; its code isn't used.
 
 | GNOME's panel | Ours | Left | Where the work is |
 |---|---|---|---|
-| Wi-Fi | Join, leave, forget | Hidden networks, hotspot, sharing by QR code, addresses and DNS, enterprise networks | NetworkManager |
-| Network | – | Wired, VPN, proxy | NetworkManager; the proxy through the portal |
+| Wi-Fi | Join, leave, forget, hidden networks, hotspot, sharing by QR code, addresses and name servers, limited data | Enterprise networks, a private hardware address, the list of every saved network | NetworkManager |
+| Network | Wired, with its addresses; VPNs from WireGuard's and OpenVPN's files; the proxy, by hand | Several profiles for a port, its security, writing a VPN by hand, a VPN that asks for a code as it connects, a proxy found by a script | NetworkManager; a secret agent in the shell |
 | Mobile Network | – | SIM, access points, mode, roaming | ModemManager |
 | Bluetooth | Switch, pair, connect, forget | – | – |
 | Displays | Arranging, mirroring, the main one, turning one off, resolution, refresh rate, variable refresh, scale, rotation, Night Light | HDR | Window server |
@@ -47,7 +47,8 @@ By what's used every day, and by how much is there already.
 5. **Wallpaper, the rest of Power, and Multitasking.** Written.
 6. **System.** Written. Users needs AccountsService, and Secure Shell's
    switch systemd, neither of which swift-linux's image has yet.
-7. **Network, and the rest of Wi-Fi.**
+7. **Network, and the rest of Wi-Fi.** Written. OpenVPN's files need
+   NetworkManager's `nmcli` and its plugin, and the hotspot `dnsmasq`.
 8. **Accessibility.** Text size and less motion first. A screen reader needs
    Cacao to describe its views over AT-SPI, which is a project of its own.
 9. **Privacy & Security, Printers and Sharing**, as their daemons come into
