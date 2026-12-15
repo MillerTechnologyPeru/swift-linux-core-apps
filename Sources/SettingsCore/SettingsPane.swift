@@ -75,7 +75,7 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
         case .bluetooth: "pair device headphones"
         case .displays: "screen monitor scale rotation resolution"
         case .mouse: "pointer cursor speed acceleration tap click scroll natural trackpad left-handed"
-        case .keyboard: "layout language input source typing compose key repeat accents"
+        case .keyboard: "layout language input source typing compose key repeat accents shortcuts keys"
         case .sound: "volume speakers output input microphone"
         case .power: "battery energy saver screen off lock idle"
         case .appearance: "dark light accent color contrast font icons cursor theme window buttons effects"
