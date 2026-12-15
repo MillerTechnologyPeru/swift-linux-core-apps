@@ -97,10 +97,12 @@ final class PaneModels {
 
     let power = PowerModel()
 
+    let apps = AppsModel()
+
     let about = AboutModel()
 }
 
-/// A pane, or what it will be.
+/// A pane.
 struct PaneView: View {
 
     let pane: SettingsPane
@@ -129,12 +131,10 @@ struct PaneView: View {
             AppearanceView(model: settings)
         case .about:
             AboutView(model: models.about)
-        case .defaultApps:
-            EmptyState(
-                "Not Here Yet",
-                message: pane.plannedService.map { "\(pane.title) will come with \($0)." }
-            )
-            .navigationTitle(pane.title)
+        case .notifications:
+            NotificationsView(model: models.apps, settings: settings)
+        case .apps:
+            AppsView(model: models.apps, settings: settings)
         }
     }
 }
