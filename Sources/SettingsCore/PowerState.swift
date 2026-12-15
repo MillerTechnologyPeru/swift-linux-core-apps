@@ -134,6 +134,17 @@ public struct PowerState: Hashable, Sendable {
     /// `high-operating-temperature`, or empty.
     public var degraded = ""
 
+    /// How the battery is kept from charging all the way, or `nil` for one
+    /// that can't be.
+    public var chargeLimit: ChargeLimit?
+
+    /// Whether the computer can sleep.
+    public var canSleep = false
+
+    /// Whether the power button is the desktop's: not in a virtual machine,
+    /// where it's the host asking for a shutdown.
+    public var hasPowerButton = true
+
     public init() { }
 
     public init(battery: Battery? = nil, modes: [PowerMode], activeMode: PowerMode? = nil, degraded: String = "") {
@@ -163,6 +174,35 @@ public struct PowerState: Hashable, Sendable {
         default:
             return "Slowed for now."
         }
+    }
+}
+
+/// How a battery is kept from charging all the way, which has it last for
+/// more years.
+public struct ChargeLimit: Hashable, Sendable {
+
+    /// UPower's path of the battery.
+    public var battery: String
+
+    public var isOn: Bool
+
+    /// The percentages it's charged from and to, or 0 when they aren't
+    /// said.
+    public var start: UInt32
+
+    public var end: UInt32
+
+    public init(battery: String, isOn: Bool, start: UInt32 = 0, end: UInt32 = 0) {
+        self.battery = battery
+        self.isOn = isOn
+        self.start = start
+        self.end = end
+    }
+
+    public var detail: String {
+        let stops = (1..<100).contains(end) ? "Charging stops at \(end)%" : "Charging stops before the battery is full"
+        let starts = (1..<100).contains(start) ? " and starts again below \(start)%" : ""
+        return stops + starts + ", which keeps the battery good for more years."
     }
 }
 
