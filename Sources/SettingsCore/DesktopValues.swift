@@ -64,7 +64,8 @@ public struct DesktopValues: Hashable, Sendable {
     public static let namespaces = [
         mouseNamespace, touchpadNamespace, pointingStickNamespace, keyboardNamespace, inputSourcesNamespace,
         shortcutsNamespace, soundNamespace, "org.pureswift.cacao.sound", nightLightNamespace,
-        notificationsNamespace, appNotificationsNamespace, mediaNamespace,
+        notificationsNamespace, appNotificationsNamespace, mediaNamespace, powerNamespace, backgroundNamespace,
+        windowsNamespace, windowPreferencesNamespace, appSwitcherNamespace, interfaceNamespace,
     ]
 }
 
@@ -131,6 +132,26 @@ extension UInt32: SettingRepresentable {
     }
 
     public var settingValue: SettingValue { .uint32(self) }
+}
+
+extension Int32: SettingRepresentable {
+
+    public init?(settingValue: SettingValue) {
+        guard case let .int32(value) = settingValue else { return nil }
+        self = value
+    }
+
+    public var settingValue: SettingValue { .int32(self) }
+}
+
+extension String: SettingRepresentable {
+
+    public init?(settingValue: SettingValue) {
+        guard case let .string(value) = settingValue else { return nil }
+        self = value
+    }
+
+    public var settingValue: SettingValue { .string(self) }
 }
 
 /// What a setting that's a list is a list of.

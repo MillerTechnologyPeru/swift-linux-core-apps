@@ -127,6 +127,8 @@ struct PaneView: View {
             SoundView(model: models.sound, settings: settings)
         case .power:
             PowerView(model: models.power, settings: settings)
+        case .multitasking:
+            MultitaskingView(settings: settings)
         case .appearance:
             AppearanceView(model: settings)
         case .about:

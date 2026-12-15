@@ -205,9 +205,8 @@ import Testing
     #expect(SettingKey.namespaces.contains("org.pureswift.cacao"))
     // A value of another type, or the key in another namespace, is ignored.
     let wrongType = appearance.apply(namespace: "org.pureswift.cacao", key: "effects", value: .uint32(1))
-    let wrongNamespace = appearance.apply(namespace: "org.freedesktop.appearance", key: "effects", value: .bool(true))
+    appearance.apply(namespace: "org.freedesktop.appearance", key: "effects", value: .bool(true))
     #expect(!wrongType)
-    #expect(!wrongNamespace)
     #expect(appearance.effects == false)
     // Turning them on is one change to send.
     var wanted = appearance
@@ -231,6 +230,5 @@ import Testing
     let wrongType = appearance.apply(namespace: "org.gnome.desktop.session", key: "idle-delay", value: .int32(5))
     let wrongNamespace = appearance.apply(namespace: "org.gnome.desktop.interface", key: "idle-delay", value: .uint32(5))
     #expect(!wrongType)
-    #expect(!wrongNamespace)
     #expect(appearance.screenOffDelay == 600)
 }

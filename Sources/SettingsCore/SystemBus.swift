@@ -71,7 +71,25 @@ public enum SystemBus {
     /// UPower's display device: every battery the computer has, as one.
     public static let batteryPath = DBusObjectPath(rawValue: "/org/freedesktop/UPower/devices/DisplayDevice")!
 
+    /// UPower itself, which lists the batteries.
+    public static let powerPath = DBusObjectPath(rawValue: "/org/freedesktop/UPower")!
+
+    public static let powerInterface = DBusInterface(rawValue: "org.freedesktop.UPower")!
+
     public static let batteryInterface = DBusInterface(rawValue: "org.freedesktop.UPower.Device")!
+
+    // MARK: The session
+
+    public static let loginName = DBusBusName(rawValue: "org.freedesktop.login1")!
+
+    public static let loginPath = DBusObjectPath(rawValue: "/org/freedesktop/login1")!
+
+    public static let loginInterface = DBusInterface(rawValue: "org.freedesktop.login1.Manager")!
+
+    /// The session Settings is in, or the user's that's in front.
+    public static let loginSessionPath = DBusObjectPath(rawValue: "/org/freedesktop/login1/session/auto")!
+
+    public static let loginSessionInterface = DBusInterface(rawValue: "org.freedesktop.login1.Session")!
 
     // MARK: Hostname
 

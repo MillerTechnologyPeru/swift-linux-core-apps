@@ -146,7 +146,7 @@ What the file manager does beside what GNOME Files does, feature by feature. The
 
 | GNOME (Desktop Icons) | Here | Tried |
 | --- | --- | --- |
-| Wallpaper | Done: a PNG chosen from the desktop's menu (from Pictures) or named with `--wallpaper`, else the accent gradient, light or dark | Sway |
+| Wallpaper | Done: a PNG or a JPEG, chosen in Settings or from the desktop's menu and kept in the desktop's settings as GNOME's is, one for light and one for dark, or named with `--wallpaper`; else the accent gradient | Sway |
 | The Desktop folder's items as icons | Done, read again every two seconds; no Desktop folder shows none | Sway |
 | Open with a double click | Done: folders in a Files window of the same program, files in their app | Sway |
 | Select | Done, one at a time | Sway |

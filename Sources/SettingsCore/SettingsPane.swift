@@ -13,6 +13,7 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
     case keyboard
     case sound
     case power
+    case multitasking
     case notifications
     case appearance
     case apps
@@ -29,6 +30,7 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
         case .keyboard: "Keyboard"
         case .sound: "Sound"
         case .power: "Power"
+        case .multitasking: "Multitasking"
         case .appearance: "Appearance"
         case .notifications: "Notifications"
         case .apps: "Apps"
@@ -46,6 +48,7 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
         case .keyboard: "keyboard"
         case .sound: "speaker.wave.2"
         case .power: "battery.100percent"
+        case .multitasking: "rectangle.on.rectangle"
         case .appearance: "circle.lefthalf.filled"
         case .notifications: "bell"
         case .apps: "square.grid.2x2"
@@ -62,8 +65,9 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
         case .mouse: "pointer cursor speed acceleration tap click scroll natural trackpad left-handed"
         case .keyboard: "layout language input source typing compose key repeat accents shortcuts keys"
         case .sound: "volume speakers headphones output input microphone balance alert mute apps"
-        case .power: "battery energy saver screen off lock idle"
-        case .appearance: "dark light accent color contrast font icons cursor theme window buttons effects"
+        case .power: "battery energy saver screen off lock idle sleep suspend brightness dim charge limit button percentage"
+        case .multitasking: "spaces workspaces hot corner tile windows edges command-tab app switching"
+        case .appearance: "dark light accent color contrast font icons cursor theme window buttons effects wallpaper background picture"
         case .notifications: "do not disturb banners alerts lock screen"
         case .apps: "default browser mail open with permissions camera microphone location storage removable media disk usb card"
         case .about: "computer name version memory storage processor"
@@ -89,7 +93,7 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
     public static let groups: [(title: String, panes: [SettingsPane])] = [
         ("Connections", [.wifi, .bluetooth]),
         ("Device", [.displays, .mouse, .keyboard, .sound, .power]),
-        ("Personal", [.appearance, .notifications, .apps]),
+        ("Personal", [.appearance, .multitasking, .notifications, .apps]),
         ("System", [.about]),
     ]
 }
