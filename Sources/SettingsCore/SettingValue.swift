@@ -17,6 +17,26 @@ public enum SettingValue: Hashable, Sendable {
 
     /// `(ddd)`: sRGB components.
     case color(red: Double, green: Double, blue: Double)
+
+    case double(Double)
+
+    /// `as`.
+    case strings([String])
+
+    /// `a(ss)`, as GNOME's input sources are.
+    case stringPairs([StringPair])
+
+    public struct StringPair: Hashable, Sendable {
+
+        public var first: String
+
+        public var second: String
+
+        public init(_ first: String, _ second: String) {
+            self.first = first
+            self.second = second
+        }
+    }
 }
 
 public extension SettingKey {
