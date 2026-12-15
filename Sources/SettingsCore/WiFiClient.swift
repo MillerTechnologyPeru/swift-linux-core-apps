@@ -181,7 +181,7 @@ public final class WiFiClient: Sendable {
                 method: DBusMember(rawValue: "ActivateConnection")!,
                 arguments: [.objectPath(saved), .objectPath(device), .objectPath(accessPoint)]
             )
-            if case let .objectPath(active)? = reply.first, await !activates(active) {
+            if case let .objectPath(active)? = reply.first, await !connection.networkActivates(active) {
                 throw WiFiFailure.notJoined
             }
             return
@@ -201,7 +201,7 @@ public final class WiFiClient: Sendable {
         guard reply.count == 2, case let .objectPath(saved) = reply[0], case let .objectPath(active) = reply[1] else {
             return
         }
-        if await !activates(active) {
+        if await !connection.networkActivates(active) {
             _ = try? await connection.callMethod(
                 destination: SystemBus.networkName,
                 path: saved,
@@ -210,38 +210,6 @@ public final class WiFiClient: Sendable {
             )
             throw WiFiFailure.notJoined
         }
-    }
-
-    /// Waits for an active connection to be up, and says whether it got
-    /// there. One whose state can't be read at all is taken to be up, as
-    /// there's nothing to say it isn't.
-    private func activates(_ active: DBusObjectPath, within limit: Duration = .seconds(45)) async -> Bool {
-        let interface = DBusInterface(rawValue: "org.freedesktop.NetworkManager.Connection.Active")!
-        let clock = ContinuousClock()
-        let deadline = clock.now + limit
-        var wasRead = false
-        while clock.now < deadline {
-            let state = try? await connection.getProperty(
-                destination: SystemBus.networkName,
-                path: active,
-                interface: interface,
-                name: "State"
-            )
-            guard case let .uint32(state)? = state else {
-                // Gone: NetworkManager removes a try that failed.
-                return !wasRead
-            }
-            wasRead = true
-            switch state {
-            case 2:
-                return true
-            case 3, 4:
-                return false
-            default:
-                try? await Task.sleep(for: .milliseconds(300))
-            }
-        }
-        return false
     }
 
     /// Leaves the network a device is on. NetworkManager won't join it
@@ -312,6 +280,8 @@ public final class WiFiClient: Sendable {
         guard case let .dictionary(groups)? = settings else { return nil }
         for group in groups where group.key.stringValue == "802-11-wireless" {
             guard case let .dictionary(values) = group.value else { continue }
+            // The computer's own hotspot isn't one to join.
+            if NetworkSettings.values(values)["mode"]?.stringValue == "ap" { return nil }
             for value in values where value.key.stringValue == "ssid" {
                 var bytes = value.value
                 if case let .variant(variant) = bytes {
@@ -387,3 +357,42 @@ public final class WiFiClient: Sendable {
 
     #endif
 }
+
+#if canImport(DBus)
+
+extension DBusConnection {
+
+    /// Waits for an active connection to be up, and says whether it got
+    /// there. One whose state can't be read at all is taken to be up, as
+    /// there's nothing to say it isn't.
+    func networkActivates(_ active: DBusObjectPath, within limit: Duration = .seconds(45)) async -> Bool {
+        let interface = DBusInterface(rawValue: "org.freedesktop.NetworkManager.Connection.Active")!
+        let clock = ContinuousClock()
+        let deadline = clock.now + limit
+        var wasRead = false
+        while clock.now < deadline {
+            let state = try? await getProperty(
+                destination: SystemBus.networkName,
+                path: active,
+                interface: interface,
+                name: "State"
+            )
+            guard case let .uint32(state)? = state else {
+                // Gone: NetworkManager removes a try that failed.
+                return !wasRead
+            }
+            wasRead = true
+            switch state {
+            case 2:
+                return true
+            case 3, 4:
+                return false
+            default:
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+        }
+        return false
+    }
+}
+
+#endif
