@@ -131,7 +131,8 @@ public struct DesktopLayout: Hashable, Sendable {
 /// were moved to.
 public struct DesktopPreferences: Hashable, Codable, Sendable {
 
-    /// The PNG drawn behind the icons; the accent gradient when `nil`.
+    /// The picture behind the icons on a desktop that keeps no setting for
+    /// it; the accent gradient when `nil`. One that does has it moved there.
     public var wallpaper: String?
 
     /// Icons the user moved, by file name.
@@ -173,7 +174,7 @@ public struct DesktopPreferences: Hashable, Codable, Sendable {
     }
 
     /// The wallpaper to draw: the one named on the command line with
-    /// `--wallpaper`, else the saved one. Either only if it's a PNG that
+    /// `--wallpaper`, else the saved one. Either only if it's a picture that
     /// exists.
     public func wallpaper(arguments: [String]) -> URL? {
         var path = wallpaper
@@ -182,7 +183,7 @@ public struct DesktopPreferences: Hashable, Codable, Sendable {
         }
         guard let path, !path.isEmpty else { return nil }
         let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
-        guard url.pathExtension.lowercased() == "png", FileManager.default.isReadableFile(atPath: url.path) else {
+        guard Picture.canBe(url), FileManager.default.isReadableFile(atPath: url.path) else {
             return nil
         }
         return url
