@@ -9,7 +9,7 @@ import AppUI
 import CoreAppsUI
 import SettingsCore
 
-/// Light or dark, the accent, contrast, window buttons, fonts, icons and
+/// Light or dark, the accent, contrast, the wallpaper, window buttons, fonts, icons and
 /// the cursor: the desktop's appearance, which every app follows.
 struct AppearanceView: View {
 
@@ -56,6 +56,20 @@ struct AppearanceView: View {
             } footer: {
                 Text(accentDescription(appearance.accentColor))
             }
+            #if Native
+            if appearance.values.has(DesktopValues.backgroundNamespace) {
+                Section("Wallpaper") {
+                    WallpaperPicker(settings: model)
+                    Picker("Placement", selection: model.binding(.wallpaperPlacement, default: .fill)) {
+                        ForEach(WallpaperPlacement.choices) { placement in
+                            Text(placement.title).tag(placement)
+                        }
+                    }
+                    .frame(minHeight: Metrics.minimumTarget)
+                    .accessibilityIdentifier("wallpaper-placement")
+                }
+            }
+            #endif
             if appearance.effects != nil {
                 Section {
                     Toggle("Desktop Effects", isOn: effects)
