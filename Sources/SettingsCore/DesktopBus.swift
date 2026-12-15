@@ -55,10 +55,16 @@ public enum DesktopBus {
 
     public static let windowServerInterface = DBusInterface(rawValue: "org.pureswift.Cacao.WindowServer1")!
 
-    /// `GetScreens() -> a(ssiiudadd screens)`: each screen's connector, its
-    /// maker and model, its width and height in pixels, the degrees it's
-    /// turned clockwise, its scale, the scales it can have, and the one
-    /// it has unless another is chosen.
+    /// `GetScreens() -> a(ssiiudaddiiiiua(iiub)bbsub screens)`: each screen's
+    /// connector, its maker and model, its width and height in pixels, the
+    /// degrees it's turned clockwise, its scale, the scales it can have, and
+    /// the one it has unless another is chosen. Then, from a later one, its
+    /// corner among the screens and its size there, in points, how often it
+    /// shows a picture in thousandths of a hertz, its modes, as width,
+    /// height, rate and whether it's the one that suits it, whether it's on
+    /// and whether it's the main one, the screen it shows the same as or an
+    /// empty string, whether its rate can vary (0), doesn't (1) or does (2),
+    /// and whether it can be warmed.
     public static let getScreens = DBusMember(rawValue: "GetScreens")!
 
     /// The signal with the same, when the screens change.
@@ -69,6 +75,24 @@ public enum DesktopBus {
 
     /// `ScaleScreen(s screen, d scale)`.
     public static let scaleScreen = DBusMember(rawValue: "ScaleScreen")!
+
+    /// `SetScreenMode(s screen, i width, i height, u refresh)`.
+    public static let setScreenMode = DBusMember(rawValue: "SetScreenMode")!
+
+    /// `TurnScreen(s screen, b on)`.
+    public static let turnScreen = DBusMember(rawValue: "TurnScreen")!
+
+    /// `SetPrimaryScreen(s screen)`.
+    public static let setPrimaryScreen = DBusMember(rawValue: "SetPrimaryScreen")!
+
+    /// `MirrorScreen(s screen, s mirrored)`, or an empty string for none.
+    public static let mirrorScreen = DBusMember(rawValue: "MirrorScreen")!
+
+    /// `SetScreenVariableRefresh(s screen, b on)`.
+    public static let setScreenVariableRefresh = DBusMember(rawValue: "SetScreenVariableRefresh")!
+
+    /// `MoveScreens(a(sii) screens)`: each one's name and top left corner.
+    public static let moveScreens = DBusMember(rawValue: "MoveScreens")!
 
     /// `RecordShortcut() -> s keys`: the next keys pressed, such as
     /// `<Super>t`, or an empty string for none.
