@@ -19,8 +19,8 @@ followed here, which GTK apps read too; its code isn't used.
 | Displays | Arranging, mirroring, the main one, turning one off, resolution, refresh rate, variable refresh, scale, rotation, Night Light | HDR | Window server |
 | Sound | All of it | – | – |
 | Power | Battery, its limit and its percentage in the menu bar, brightness of the screen and the keyboard, mode and automatic saver, dimming, screens off, sleep, the power button | Brightness by the light in the room | A light sensor's service |
-| Multitasking | Hot corner, tiling at the edges, spaces and their number, which apps Command-Tab has | Spaces on the first screen only, reopening windows at login | Window server |
-| Appearance | Style, accent, contrast, fonts, icons, cursor, window buttons, effects, wallpaper | A picture each for light and dark, which the desktop has but the pane sets as one | – |
+| Multitasking | Hot corner, tiling at the edges, hiding the dock, spaces and their number, which apps Command-Tab has | Spaces on the first screen only, reopening windows at login | Window server |
+| Appearance | Style, accent, contrast, fonts, icons, cursor, window buttons, effects and blur, wallpaper | A picture each for light and dark, which the desktop has but the pane sets as one | – |
 | Apps | Default apps, file and link types, each app's permissions and storage, removable media | Audio CDs and programs on a disk, which nothing here plays or runs | – |
 | Notifications | All of it | – | – |
 | Search | – | Where it looks, and which apps answer | A search for the desktop, which there isn't |
