@@ -7,6 +7,7 @@
 
 import AppUI
 import CoreAppsUI
+import FilesCore
 import Foundation
 import Observation
 import SettingsCore
@@ -41,6 +42,21 @@ final class AboutModel {
         canRename = await client.canRename()
         name = await client.read()
         self.computer = await computer
+        updater = await Task.detached(priority: .utility) {
+            Applications.installed().first { $0.file.lastPathComponent == "org.pureswift.software.desktop" }
+        }.value
+    }
+
+    /// Software, where it's installed: it updates the apps.
+    private(set) var updater: Application?
+
+    func openUpdater() {
+        guard let updater else { return }
+        do {
+            try Applications.launch(updater)
+        } catch {
+            problem = "Software didn't open: \(error.localizedDescription)"
+        }
     }
 
     /// Renames the computer, unless the name is the one it has or one it
@@ -108,6 +124,10 @@ struct AboutView: View {
                 if let kernel = computer.kernel {
                     InfoRow(title: "Kernel", value: kernel)
                 }
+                if model.updater != nil {
+                    Button("Software Update…") { model.openUpdater() }
+                        .accessibilityIdentifier("software-update")
+                }
             }
             Section("Hardware") {
                 if let model = computer.model {
@@ -139,7 +159,7 @@ struct AboutView: View {
                 commit()
             }
         }
-        .alert("Name", isPresented: problemIsShown) {
+        .alert("Couldn't Do That", isPresented: problemIsShown) {
             Button("OK") { model.problem = nil }
         } message: {
             Text(model.problem ?? "")
@@ -160,7 +180,7 @@ struct AboutView: View {
 
 /// A fact about the computer, its name at the left and the value at the
 /// right.
-private struct InfoRow: View {
+struct InfoRow: View {
 
     let title: String
 
@@ -178,5 +198,6 @@ private struct InfoRow: View {
         .accessibilityIdentifier("about-\(title.lowercased())")
     }
 }
+
 
 #endif

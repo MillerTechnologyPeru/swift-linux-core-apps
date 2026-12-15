@@ -34,7 +34,7 @@ followed here, which GTK apps read too; its code isn't used.
 | Accessibility | Contrast, cursor size and key repeat, in other panes | Text size, less motion, sticky, slow, bounce and mouse keys, zoom, visual alerts, a screen reader, an on-screen keyboard | Window server, Cacao |
 | Privacy & Security | – | Location, camera, microphone, Thunderbolt, file history, the device's security, problem reports | Portals, GeoClue, bolt, fwupd, Files |
 | Graphics Tablet | – | All of it | Window server |
-| System | About | Users, date and time, region and language, remote desktop, Secure Shell, updates | AccountsService, systemd's `timedate1` and `locale1` |
+| System | Date and time, the clock in the menu bar, language and formats, users with their names, pictures and passwords, Secure Shell, About, updates through Software | The time zone by where the computer is, week numbers, logging in by itself, remote desktop; Cacao's own apps writing dates as the region does | GeoClue, the login screen, Cacao |
 
 ## Order
 
@@ -45,7 +45,8 @@ By what's used every day, and by how much is there already.
 3. **The rest of Displays.** Written.
 4. **Apps and Notifications.** Written.
 5. **Wallpaper, the rest of Power, and Multitasking.** Written.
-6. **System.**
+6. **System.** Written. Users needs AccountsService, and Secure Shell's
+   switch systemd, neither of which swift-linux's image has yet.
 7. **Network, and the rest of Wi-Fi.**
 8. **Accessibility.** Text size and less motion first. A screen reader needs
    Cacao to describe its views over AT-SPI, which is a project of its own.

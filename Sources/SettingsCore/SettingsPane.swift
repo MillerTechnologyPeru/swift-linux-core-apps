@@ -17,6 +17,10 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
     case notifications
     case appearance
     case apps
+    case clock
+    case language
+    case users
+    case secureShell
     case about
 
     public var id: String { rawValue }
@@ -34,6 +38,10 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
         case .appearance: "Appearance"
         case .notifications: "Notifications"
         case .apps: "Apps"
+        case .clock: "Date & Time"
+        case .language: "Language & Region"
+        case .users: "Users"
+        case .secureShell: "Secure Shell"
         case .about: "About"
         }
     }
@@ -52,6 +60,10 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
         case .appearance: "circle.lefthalf.filled"
         case .notifications: "bell"
         case .apps: "square.grid.2x2"
+        case .clock: "clock"
+        case .language: "globe"
+        case .users: "person.2"
+        case .secureShell: "terminal"
         case .about: "info.circle"
         }
     }
@@ -70,7 +82,11 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
         case .appearance: "dark light accent color contrast font icons cursor theme window buttons effects wallpaper background picture"
         case .notifications: "do not disturb banners alerts lock screen"
         case .apps: "default browser mail open with permissions camera microphone location storage removable media disk usb card"
-        case .about: "computer name version memory storage processor"
+        case .clock: "timezone zone hour 24-hour seconds weekday menu bar ntp network"
+        case .language: "locale formats translation country numbers currency"
+        case .users: "accounts password login administrator picture people"
+        case .secureShell: "ssh remote login terminal server sshd network"
+        case .about: "computer name version memory storage processor software update"
         }
     }
 
@@ -94,6 +110,6 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
         ("Connections", [.wifi, .bluetooth]),
         ("Device", [.displays, .mouse, .keyboard, .sound, .power]),
         ("Personal", [.appearance, .multitasking, .notifications, .apps]),
-        ("System", [.about]),
+        ("System", [.clock, .language, .users, .secureShell, .about]),
     ]
 }

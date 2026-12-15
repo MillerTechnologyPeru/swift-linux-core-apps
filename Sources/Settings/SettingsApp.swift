@@ -99,6 +99,14 @@ final class PaneModels {
 
     let apps = AppsModel()
 
+    let clock = ClockModel()
+
+    let language = LanguageModel()
+
+    let users = UsersModel()
+
+    let secureShell = SecureShellModel()
+
     let about = AboutModel()
 }
 
@@ -131,6 +139,14 @@ struct PaneView: View {
             MultitaskingView(settings: settings)
         case .appearance:
             AppearanceView(model: settings)
+        case .clock:
+            ClockView(model: models.clock, settings: settings)
+        case .language:
+            LanguageView(model: models.language, settings: settings)
+        case .users:
+            UsersView(model: models.users)
+        case .secureShell:
+            SecureShellView(model: models.secureShell)
         case .about:
             AboutView(model: models.about)
         case .notifications:
