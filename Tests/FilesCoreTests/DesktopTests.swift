@@ -89,7 +89,7 @@ import Testing
         #expect(DesktopPreferences.load(from: file) == preferences)
     }
 
-    @Test func theWallpaperIsAPNGThatExists() throws {
+    @Test func theWallpaperIsAPictureThatExists() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("wallpaper-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -100,7 +100,8 @@ import Testing
 
         #expect(DesktopPreferences().wallpaper(arguments: []) == nil)
         #expect(DesktopPreferences(wallpaper: png.path).wallpaper(arguments: [])?.path == png.path)
-        #expect(DesktopPreferences(wallpaper: jpeg.path).wallpaper(arguments: []) == nil)
+        #expect(DesktopPreferences(wallpaper: jpeg.path).wallpaper(arguments: [])?.path == jpeg.path)
+        #expect(DesktopPreferences(wallpaper: folder.path).wallpaper(arguments: []) == nil)
         #expect(DesktopPreferences(wallpaper: folder.appendingPathComponent("gone.png").path).wallpaper(arguments: []) == nil)
         // The command line's wins over the saved one.
         let other = folder.appendingPathComponent("other.png")
