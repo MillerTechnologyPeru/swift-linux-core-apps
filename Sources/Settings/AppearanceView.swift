@@ -74,8 +74,13 @@ struct AppearanceView: View {
                 Section {
                     Toggle("Desktop Effects", isOn: effects)
                         .accessibilityIdentifier("effects")
+                    if appearance.values.has(DesktopValues.effectsNamespace) {
+                        Toggle("Blur Behind the Dock and Menu Bar", isOn: model.binding(.blursBackground, default: true))
+                            .disabled(appearance.effects == false)
+                            .accessibilityIdentifier("blur")
+                    }
                 } footer: {
-                    Text("The shadows under windows, and the like. Without them the desktop draws faster on older graphics cards.")
+                    Text("The shadows under windows, and the like. Without them the desktop draws faster on older graphics cards. Blur is what costs them most.")
                 }
             }
             Section("Window Buttons") {
