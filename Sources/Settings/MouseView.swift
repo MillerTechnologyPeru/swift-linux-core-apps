@@ -60,6 +60,9 @@ struct MouseView: View {
 
     let settings: SettingsModel
 
+    /// What the last click in the trial area was.
+    @State private var lastClick = "Click or scroll here."
+
     var body: some View {
         Group {
             if model.isConnecting {
@@ -105,6 +108,7 @@ struct MouseView: View {
             if has(.pointingStick) {
                 pointingStick
             }
+            trial
         }
         .disabled(!settings.canChange)
     }
@@ -164,6 +168,32 @@ struct MouseView: View {
                 .accessibilityIdentifier("pointing-stick-speed")
             Toggle("Acceleration", isOn: acceleration(.pointingStickAcceleration))
                 .accessibilityIdentifier("pointing-stick-acceleration")
+        }
+    }
+
+    /// Somewhere to try a click, a double click, a secondary click and
+    /// scrolling.
+    private var trial: some View {
+        Section("Try It") {
+            Text(lastClick)
+                .frame(maxWidth: .infinity, minHeight: 64)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { lastClick = "Double click" }
+                .onTapGesture { lastClick = "Click" }
+                .contextMenu {
+                    Button("Secondary click") { lastClick = "Secondary click" }
+                }
+                .accessibilityIdentifier("pointer-trial")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(1 ..< 31, id: \.self) { line in
+                        Text("Line \(line)")
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(height: 120)
+            .accessibilityIdentifier("scroll-trial")
         }
     }
 
