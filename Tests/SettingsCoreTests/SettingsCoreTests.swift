@@ -112,9 +112,9 @@ let served: [String: [String: SettingValue]] = [
     // The same value again changes nothing.
     let changed5 = appearance.apply(namespace: "org.freedesktop.appearance", key: "color-scheme", value: .uint32(2))
     #expect(!changed5)
-    // Keys this doesn't show change nothing.
-    let changed6 = appearance.apply(namespace: "org.gnome.desktop.interface", key: "color-scheme", value: .string("default"))
-    #expect(!changed6)
+    // GTK's own key for it isn't what's shown.
+    appearance.apply(namespace: "org.gnome.desktop.interface", key: "color-scheme", value: .string("default"))
+    #expect(appearance.colorScheme == .light)
     let changed7 = appearance.apply(namespace: "org.example", key: "color-scheme", value: .uint32(1))
     #expect(!changed7)
     let changed8 = appearance.apply(namespace: "org.gnome.desktop.wm.preferences", key: "button-layout", value: .string("appmenu:close"))
