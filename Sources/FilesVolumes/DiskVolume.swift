@@ -43,6 +43,9 @@ public struct DiskVolume: Identifiable, Hashable, Sendable {
     /// Whether UDisks asks that it not be shown at all.
     public var isIgnored: Bool
 
+    /// Whether UDisks asks that it be mounted as it's put in.
+    public var isAutomatic = false
+
     /// A name UDisks suggests showing.
     public var hintName: String
 
@@ -147,6 +150,12 @@ public struct DiskVolume: Identifiable, Hashable, Sendable {
             return false
         }
         return !isSystem || isRemovable
+    }
+
+    /// The volumes put in since some were known of: shown ones UDisks has
+    /// mounted as they're put in, whether something has already or not.
+    public static func arrived(_ volumes: [DiskVolume], since known: Set<String>) -> [DiskVolume] {
+        shown(volumes).filter { $0.isAutomatic && !$0.isLoop && !known.contains($0.id) }
     }
 
     /// The volumes to list, by name.
