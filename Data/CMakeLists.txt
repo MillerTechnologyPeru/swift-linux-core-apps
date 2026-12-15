@@ -1,5 +1,7 @@
-# The file manager's data files: its registration as the desktop portal's
-# file chooser, and the D-Bus activation that starts it for a request.
+# The apps' data files: the file manager's registration as the desktop
+# portal's file chooser, with the D-Bus activation that starts it for a
+# request, and the program Settings changes your account with, with polkit's
+# policy for it.
 #
 # SwiftPM builds the program; this installs it beside them when given:
 #
@@ -31,6 +33,14 @@ install(FILES
 install(FILES
     cacao-files.portal
   DESTINATION ${CMAKE_INSTALL_DATADIR}/xdg-desktop-portal/portals)
+
+install(PROGRAMS core-apps-account DESTINATION libexec)
+configure_file(org.pureswift.coreapps.account.policy.in
+  ${CMAKE_CURRENT_BINARY_DIR}/org.pureswift.coreapps.account.policy
+  @ONLY)
+install(FILES
+    ${CMAKE_CURRENT_BINARY_DIR}/org.pureswift.coreapps.account.policy
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/polkit-1/actions)
 
 if(FILES_EXECUTABLE)
   install(PROGRAMS ${FILES_EXECUTABLE} DESTINATION ${CMAKE_INSTALL_BINDIR})
