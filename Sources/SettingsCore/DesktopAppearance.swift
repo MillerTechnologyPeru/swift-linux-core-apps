@@ -36,6 +36,9 @@ public struct DesktopAppearance: Hashable, Sendable {
     /// windows. Only swift-linux-shell's desktop has the setting.
     public var effects: Bool?
 
+    /// How the mouse, the touchpad and the keyboard work.
+    public var input = InputSettings()
+
     public init(
         colorScheme: ColorSchemePreference? = nil,
         accentColor: AccentColor? = nil,
@@ -70,9 +73,7 @@ public struct DesktopAppearance: Hashable, Sendable {
         self.init()
         for (namespace, keys) in values {
             for (name, value) in keys {
-                if let key = SettingKey(namespace: namespace, name: name) {
-                    apply(value, for: key)
-                }
+                apply(namespace: namespace, key: name, value: value)
             }
         }
     }
@@ -171,7 +172,7 @@ public extension DesktopAppearance {
     @discardableResult
     mutating func apply(namespace: String, key name: String, value: SettingValue) -> Bool {
         guard let key = SettingKey(namespace: namespace, name: name) else {
-            return false
+            return input.apply(namespace: namespace, key: name, value: value)
         }
         return apply(value, for: key)
     }
