@@ -70,9 +70,16 @@ if(COREAPPS_BUILD_CALCULATOR)
     CATEGORIES Utility Calculator)
 endif()
 
-# The file manager's model, whose trash Font Book moves fonts to.
-if(COREAPPS_BUILD_FILES OR COREAPPS_BUILD_FONT_BOOK)
+# The file manager's model, whose trash Font Book moves fonts to, and which
+# knows the installed apps for Settings.
+if(COREAPPS_BUILD_FILES OR COREAPPS_BUILD_FONT_BOOK OR COREAPPS_BUILD_SETTINGS)
   coreapps_add_module(FilesCore)
+endif()
+
+# What the desktop's settings are, which Files follows for disks put in.
+if(COREAPPS_BUILD_FILES OR COREAPPS_BUILD_SETTINGS)
+  coreapps_add_module(SettingsCore)
+  target_link_libraries(SettingsCore PUBLIC FilesCore DBus)
 endif()
 
 if(COREAPPS_BUILD_FILES)
@@ -84,7 +91,7 @@ if(COREAPPS_BUILD_FILES)
 
   coreapps_add_module(Files)
   target_link_libraries(Files PUBLIC
-    AppUI CoreAppsUI FilesCore FilesPortal FilesVolumes CacaoHost CacaoIconTheme)
+    AppUI CoreAppsUI FilesCore FilesPortal FilesVolumes SettingsCore CacaoHost CacaoIconTheme)
 
   coreapps_add_app(
     ID org.pureswift.files
@@ -94,7 +101,8 @@ if(COREAPPS_BUILD_FILES)
     EXECUTABLE files
     MODULE Files
     SOURCE Sources/FilesNative/main.swift
-    CATEGORIES System FileTools FileManager)
+    CATEGORIES System FileTools FileManager
+    MIMETYPES inode/directory)
 
   # The desktop portal's file chooser: its registration with
   # xdg-desktop-portal, and the D-Bus activation that starts it for a request.
@@ -131,9 +139,6 @@ if(COREAPPS_BUILD_SOFTWARE)
 endif()
 
 if(COREAPPS_BUILD_SETTINGS)
-  coreapps_add_module(SettingsCore)
-  target_link_libraries(SettingsCore PUBLIC DBus)
-
   # The sound server's client. Without libpulse it's made of stubs, and
   # the Sound pane says there's no sound server.
   find_package(PkgConfig REQUIRED)
@@ -155,7 +160,7 @@ if(COREAPPS_BUILD_SETTINGS)
   # Settings' views belong to the main actor, as SwiftPM builds them.
   target_compile_options(Settings PRIVATE
     "$<$<COMPILE_LANGUAGE:Swift>:SHELL:-default-isolation MainActor>")
-  target_link_libraries(Settings PUBLIC AppUI CoreAppsUI SettingsCore CSound)
+  target_link_libraries(Settings PUBLIC AppUI CoreAppsUI FilesCore SettingsCore CSound)
 
   coreapps_add_app(
     ID org.pureswift.settings
