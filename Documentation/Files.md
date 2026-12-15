@@ -30,7 +30,7 @@ What the file manager does beside what GNOME Files does, feature by feature. The
 | Path bar, each folder a way up | Done; it doesn't scroll to its end in a deep folder | Cacao, iOS |
 | Bookmarks: add, remove, rename | Done, in the file GTK's file choosers read | Read on Debian; adding not tried by hand |
 | Starred | Done, in a file of the app's own; GNOME keeps its stars in Tracker, so the two don't share | Not by hand |
-| Open with the default program | Done through `xdg-open`, until there are launch services | Not by hand |
+| Open with the default program | Done: the app `mimeapps.list` has for the file's type, which Settings chooses; `xdg-open` where there's none | The session's container |
 | Open in a terminal | Done, with whichever terminal is installed | Not by hand |
 | Back and forward | Partly: back only, as a phone has it | |
 | Recent | Missing: needs `recently-used.xbel` read and written | |
@@ -148,7 +148,7 @@ What the file manager does beside what GNOME Files does, feature by feature. The
 | --- | --- | --- |
 | Wallpaper | Done: a PNG chosen from the desktop's menu (from Pictures) or named with `--wallpaper`, else the accent gradient, light or dark | Sway |
 | The Desktop folder's items as icons | Done, read again every two seconds; no Desktop folder shows none | Sway |
-| Open with a double click | Done: folders in a Files window of the same program, files through `xdg-open` | Sway |
+| Open with a double click | Done: folders in a Files window of the same program, files in their app | Sway |
 | Select | Done, one at a time | Sway |
 | Drag to rearrange | Done, snapping to a grid; places are kept in `~/.config/files/desktop.json` | Sway |
 | New folder, move to trash | Done, from the menus | Sway |
@@ -211,5 +211,5 @@ State on 2026-12-13: written, and tried in a headless Cacao session with `files 
 
 1. **Operations off the main thread**, with progress, cancel and the conflict dialog. This is the largest gap in daily use.
 2. **Cacao work**: drag and drop, a file clipboard, keyboard shortcuts for the menus, multiple windows, and decoding pictures other than PNG, for thumbnails Files can make itself.
-3. **Launch services** (phase A item 5 of the plan): open with, default programs, and what replaces `xdg-open`.
+3. **Launch services** (phase A item 5 of the plan): open with another app than the default. Default apps are done.
 4. **Recent files** and remembered preferences: small, with no dependencies.
