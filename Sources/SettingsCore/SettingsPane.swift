@@ -7,6 +7,7 @@
 public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable {
 
     case wifi
+    case network
     case bluetooth
     case displays
     case mouse
@@ -28,6 +29,7 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
     public var title: String {
         switch self {
         case .wifi: "Wi-Fi"
+        case .network: "Network"
         case .bluetooth: "Bluetooth"
         case .displays: "Displays"
         case .mouse: "Mouse & Touchpad"
@@ -50,6 +52,7 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
     public var symbolName: String {
         switch self {
         case .wifi: "wifi"
+        case .network: "arrow.left.arrow.right"
         case .bluetooth: "antenna.radiowaves.left.and.right"
         case .displays: "display"
         case .mouse: "computermouse"
@@ -71,7 +74,8 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
     /// What's in the pane, for finding it by what it changes.
     private var keywords: String {
         switch self {
-        case .wifi: "wireless network internet password"
+        case .wifi: "wireless network internet password hotspot hidden share qr"
+        case .network: "wired ethernet cable vpn wireguard openvpn proxy ip address dns internet"
         case .bluetooth: "pair device headphones"
         case .displays: "screen monitor scale rotation resolution"
         case .mouse: "pointer cursor speed acceleration tap click scroll natural trackpad left-handed"
@@ -107,7 +111,7 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
 
     /// The sidebar's groups, in order.
     public static let groups: [(title: String, panes: [SettingsPane])] = [
-        ("Connections", [.wifi, .bluetooth]),
+        ("Connections", [.wifi, .network, .bluetooth]),
         ("Device", [.displays, .mouse, .keyboard, .sound, .power]),
         ("Personal", [.appearance, .multitasking, .notifications, .apps]),
         ("System", [.clock, .language, .users, .secureShell, .about]),
