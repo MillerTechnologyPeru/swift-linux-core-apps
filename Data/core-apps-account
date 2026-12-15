@@ -1,0 +1,89 @@
+#!/bin/sh
+# Change the account of whoever runs this: their password, or their name and
+# phone number. Settings runs it as root through pkexec, as an accounts
+# service isn't needed for a computer with one user.
+#
+#   pkexec core-apps-account password    reads the current password and a
+#                                        crypt(3) hash of the new one
+#   pkexec core-apps-account details     reads the name and the number
+#
+# Each is a line of standard input, so neither shows among the processes.
+#
+# polkit lets anyone run it (org.pureswift.coreapps.account.policy), as
+# anyone may run passwd and chfn, which are setuid root: the account is the
+# one pkexec says called, never one it's told, and a new password needs the
+# current one. What's read is checked here, whatever Settings checked.
+#
+# Exits with 0 when it's done, 3 for a wrong password, and 1 with the reason
+# on standard error for anything else.
+
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+unset IFS
+umask 077
+
+fail() {
+	echo "$1" >&2
+	exit 1
+}
+
+case "${PKEXEC_UID}" in
+	''|*[!0-9]*) fail "This is run with pkexec." ;;
+esac
+# A person, not one of the system's own accounts.
+[ "${PKEXEC_UID}" -ge 1000 ] && [ "${PKEXEC_UID}" -lt 60000 ] || fail "This account can't be changed."
+entry="$(awk -F: -v id="${PKEXEC_UID}" '$3 == id { print; exit }' /etc/passwd)"
+user="${entry%%:*}"
+case "${user}" in
+	''|-*|*[!A-Za-z0-9._-]*) fail "This account isn't one of this computer's own." ;;
+esac
+[ -w /etc ] || fail "This system keeps its accounts as they are: /etc is read-only."
+
+# No colon, which ends a field of the file, and no control characters.
+is_plain() {
+	case "$1" in *:*) return 1 ;; esac
+	[ "$(printf '%s' "$1" | tr -d '\001-\037\177')" = "$1" ] && [ "${#1}" -le 256 ]
+}
+
+case "$1" in
+password)
+	IFS= read -r current
+	IFS= read -r new
+	# SHA-512's, which is what Settings makes.
+	case "${new}" in
+		'$6$'*'$'*) ;;
+		*) fail "That isn't a password's hash." ;;
+	esac
+	case "${new}" in *[!A-Za-z0-9./\$]*) fail "That isn't a password's hash." ;; esac
+
+	# PAM's own checker of passwords, as a lock screen uses.
+	command -v unix_chkpwd >/dev/null || fail "This system can't check passwords."
+	if ! printf '%s\0' "${current}" | unix_chkpwd "${user}" nullok >/dev/null 2>&1; then
+		# As login does, so that guessing takes long.
+		sleep 2
+		exit 3
+	fi
+	problem="$(printf '%s:%s\n' "${user}" "${new}" | chpasswd -e 2>&1)" ||
+		fail "${problem:-The password couldn't be changed.}"
+	;;
+details)
+	IFS= read -r name
+	IFS= read -r number
+	is_plain "${name}" && is_plain "${number}" || fail "That has characters an account can't keep."
+	case "${name}${number}" in *,*) fail "That has characters an account can't keep." ;; esac
+
+	# The comment: the name, the room, the work and home phones, and the
+	# rest. The number is the home one; the others stay.
+	comment="$(printf '%s\n' "${entry}" | cut -d: -f5 | NAME="${name}" NUMBER="${number}" awk -F, -v OFS=, '
+		{
+			$1 = ENVIRON["NAME"]
+			if (ENVIRON["NUMBER"] != "" || NF >= 4) $4 = ENVIRON["NUMBER"]
+			sub(/,+$/, "")
+			print
+		}')"
+	problem="$(usermod -c "${comment}" "${user}" 2>&1)" ||
+		fail "${problem:-The account couldn't be changed.}"
+	;;
+*)
+	fail "Usage: core-apps-account {password|details}"
+	;;
+esac
