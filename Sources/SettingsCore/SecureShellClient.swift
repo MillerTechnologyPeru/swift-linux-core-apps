@@ -6,10 +6,16 @@
 #if canImport(DBus)
 import DBus
 #endif
+import Foundation
 
 /// Whether others can log in to the computer over the network: its Secure
-/// Shell server, which systemd runs.
+/// Shell server, which systemd runs, or `sshctl` where there's no systemd.
 public final class SecureShellClient: Sendable {
+
+    /// Where the system ships it: `sshctl` prints "on" or "off", and
+    /// `sshctl on` or `sshctl off` turns the server on or off, now and each
+    /// time the computer starts. It asks for no password.
+    static let helper = "/usr/bin/sshctl"
 
     /// What distributions call the server.
     static let services = ["ssh.service", "sshd.service"]
@@ -36,7 +42,7 @@ public final class SecureShellClient: Sendable {
     /// Whether it's on, or `nil` when there's no server here, or no systemd
     /// to run it.
     public func read() async -> Bool? {
-        guard let service = await service() else { return nil }
+        guard let service = await service() else { return await Self.readHelper() }
         for unit in [service] + Self.sockets {
             if await isActive(unit) { return true }
         }
@@ -45,7 +51,7 @@ public final class SecureShellClient: Sendable {
 
     /// Turns it on or off, now and each time the computer starts.
     public func set(_ isOn: Bool) async throws {
-        guard let service = await service() else { throw SystemChangeFailure.unavailable }
+        guard let service = await service() else { return try await Self.setHelper(isOn) }
         if isOn {
             try await call("EnableUnitFiles", [SettingValue.strings([service]).argument, .boolean(false), .boolean(true)])
             try await call("StartUnit", [.string(service), .string("replace")])
@@ -98,14 +104,60 @@ public final class SecureShellClient: Sendable {
     #else
 
     public static func connect(address: String? = nil) async throws -> SecureShellClient {
-        throw DesktopSettingsClient.Failure.noBus
+        SecureShellClient()
     }
 
     public func close() async { }
 
-    public func read() async -> Bool? { nil }
+    public func read() async -> Bool? { await Self.readHelper() }
 
-    public func set(_ isOn: Bool) async throws { throw SystemChangeFailure.unavailable }
+    public func set(_ isOn: Bool) async throws { try await Self.setHelper(isOn) }
 
     #endif
+
+    /// Whether `sshctl` says it's on, or `nil` when there's none.
+    static func readHelper() async -> Bool? {
+        guard let (status, output) = await runHelper([]), status == 0 else { return nil }
+        switch output.trimmingCharacters(in: .whitespacesAndNewlines) {
+        case "on": return true
+        case "off": return false
+        default: return nil
+        }
+    }
+
+    static func setHelper(_ isOn: Bool) async throws {
+        guard let (status, output) = await runHelper([isOn ? "on" : "off"]) else {
+            throw SystemChangeFailure.unavailable
+        }
+        guard status == 0 else {
+            let reason = output.trimmingCharacters(in: .whitespacesAndNewlines)
+            throw reason.isEmpty ? SystemChangeFailure.notAllowed : .refused(reason)
+        }
+    }
+
+    /// Its exit status and what it wrote, or `nil` when it isn't here.
+    private static func runHelper(_ arguments: [String]) async -> (Int32, String)? {
+        #if os(Linux)
+        guard FileManager.default.isExecutableFile(atPath: helper) else { return nil }
+        return await Task.detached {
+            let process = Process(), output = Pipe()
+            process.executableURL = URL(fileURLWithPath: helper)
+            process.arguments = arguments
+            process.environment = ["PATH": "/usr/sbin:/usr/bin:/sbin:/bin"]
+            process.standardInput = FileHandle.nullDevice
+            process.standardOutput = output
+            process.standardError = output
+            do {
+                try process.run()
+            } catch {
+                return nil
+            }
+            let data = output.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            return (process.terminationStatus, String(decoding: data, as: UTF8.self))
+        }.value
+        #else
+        return nil
+        #endif
+    }
 }
