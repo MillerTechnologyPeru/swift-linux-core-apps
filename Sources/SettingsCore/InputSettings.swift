@@ -55,9 +55,13 @@ public struct InputSettings: Hashable, Sendable {
 
     public static let inputSourcesNamespace = "org.gnome.desktop.input-sources"
 
+    /// The desktop's own, which only swift-linux-shell serves.
+    public static let shortcutsNamespace = "org.pureswift.cacao.shortcuts"
+
     /// Every namespace a key is in, as `ReadAll` is asked for them.
     public static let namespaces = [
         mouseNamespace, touchpadNamespace, pointingStickNamespace, keyboardNamespace, inputSourcesNamespace,
+        shortcutsNamespace,
     ]
 }
 
@@ -77,6 +81,9 @@ public struct InputKey<Value: SettingRepresentable>: Hashable, Sendable {
 // MARK: - Keys
 
 public extension InputKey<Bool> {
+
+    /// Whether each window has its own keyboard layout.
+    static let layoutPerWindow = InputKey(InputSettings.inputSourcesNamespace, "per-window")
 
     /// Whether the right button is the main one, on mice and touchpads.
     static let leftHanded = InputKey(InputSettings.mouseNamespace, "left-handed")
@@ -264,16 +271,34 @@ public struct InputSource: Hashable, Sendable {
     }
 }
 
-extension [InputSource]: SettingRepresentable {
+extension InputSource: SettingElement {
+
+    public static func list(from value: SettingValue) -> [InputSource]? {
+        guard case let .stringPairs(pairs) = value else { return nil }
+        return pairs.map { InputSource(kind: $0.first, name: $0.second) }
+    }
+
+    public static func value(of list: [InputSource]) -> SettingValue {
+        .stringPairs(list.map { .init($0.kind, $0.name) })
+    }
+}
+
+/// What a setting that's a list is a list of.
+public protocol SettingElement: Hashable, Sendable {
+
+    static func list(from value: SettingValue) -> [Self]?
+
+    static func value(of list: [Self]) -> SettingValue
+}
+
+extension Array: SettingRepresentable where Element: SettingElement {
 
     public init?(settingValue: SettingValue) {
-        guard case let .stringPairs(pairs) = settingValue else { return nil }
-        self = pairs.map { InputSource(kind: $0.first, name: $0.second) }
+        guard let list = Element.list(from: settingValue) else { return nil }
+        self = list
     }
 
-    public var settingValue: SettingValue {
-        .stringPairs(map { .init($0.kind, $0.name) })
-    }
+    public var settingValue: SettingValue { Element.value(of: self) }
 }
 
 /// XKB's options, such as `compose:ralt`. Those of a group, the part
