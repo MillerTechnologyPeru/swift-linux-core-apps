@@ -25,6 +25,10 @@ public struct UserAccount: Hashable, Sendable, Identifiable {
     /// Their own name, which may be empty.
     public var fullName: String
 
+    /// Their phone number, which may be empty. Only known for whoever's
+    /// asking.
+    public var phoneNumber: String
+
     /// Whether they may change what everyone shares.
     public var isAdministrator: Bool
 
@@ -42,12 +46,13 @@ public struct UserAccount: Hashable, Sendable, Identifiable {
     }
 
     public init(
-        id: UInt32, name: String, fullName: String = "", isAdministrator: Bool = false,
+        id: UInt32, name: String, fullName: String = "", phoneNumber: String = "", isAdministrator: Bool = false,
         picture: URL? = nil, password: Password = .set
     ) {
         self.id = id
         self.name = name
         self.fullName = fullName
+        self.phoneNumber = phoneNumber
         self.isAdministrator = isAdministrator
         self.picture = picture
         self.password = password
@@ -117,6 +122,29 @@ public extension UserAccount {
         }
         return password == again ? nil : "The passwords aren't the same."
     }
+
+    /// Why someone's own name can't be kept, or `nil` when it can.
+    static func problem(withFullName name: String) -> String? {
+        if name.utf8.count > 128 {
+            return "That name is too long."
+        }
+        if name.unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 || $0 == ":" || $0 == "," }) {
+            return "A name can't have commas or colons."
+        }
+        return nil
+    }
+
+    /// Why a phone number won't do, or `nil` when it will. None is fine.
+    static func problem(withPhoneNumber number: String) -> String? {
+        guard !number.isEmpty else { return nil }
+        if number.count > 32 {
+            return "That number is too long."
+        }
+        if !number.unicodeScalars.allSatisfy({ isDigit($0) || " +-().*#/x".unicodeScalars.contains($0) }) {
+            return "A phone number has only digits, spaces and + - ( ) . / * # x."
+        }
+        return number.unicodeScalars.contains(where: isDigit) ? nil : "A phone number has digits."
+    }
 }
 
 // MARK: - The password file
@@ -134,13 +162,24 @@ public extension UserAccount {
 
     /// Whoever runs this, from what every system has.
     static func current() -> UserAccount {
-        let full = NSFullUserName().split(separator: ",", omittingEmptySubsequences: false).first.map(String.init) ?? ""
+        let details = getpwuid(getuid()).flatMap { $0.pointee.pw_gecos }.map { Self.details(comment: String(cString: $0)) }
         let groups = (try? String(contentsOfFile: "/etc/group", encoding: .utf8)) ?? ""
         let name = NSUserName()
+        let full = details?.fullName ?? ""
         return UserAccount(
-            id: getuid(), name: name, fullName: full == name ? "" : full.trimmingCharacters(in: .whitespaces),
+            id: getuid(), name: name, fullName: full == name ? "" : full, phoneNumber: details?.phoneNumber ?? "",
             isAdministrator: isAdministrator(name, groups: groups)
         )
+    }
+
+    /// What's in the comment an account has: the name, the room, the work
+    /// and home phones, with a comma between each. The home phone's the
+    /// number, as it is for `core-apps-account`.
+    static func details(comment: String) -> (fullName: String, phoneNumber: String) {
+        let fields = comment.split(separator: ",", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        func field(_ index: Int) -> String { index < fields.count ? fields[index] : "" }
+        return (field(0), field(3))
     }
 
     /// Whether someone's in a group whose members may change the system.
