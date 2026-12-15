@@ -169,7 +169,10 @@ public final class DesktopSettingsClient: Sendable {
             interface: DesktopBus.settingsInterface,
             method: DesktopBus.set,
             arguments: [.string(namespace), .string(name), value.variant],
-            timeout: timeout
+            // The service replies once it's on disk, which a busy one can
+            // keep waiting. Giving up early would show the old value for a
+            // change that's made.
+            timeout: max(timeout, .seconds(25))
         )
     }
 
