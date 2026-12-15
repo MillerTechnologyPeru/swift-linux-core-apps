@@ -181,7 +181,7 @@ public enum AccountPicture {
         let left = (image.width - side) / 2, top = (image.height - side) / 2
         var rows: [UInt8] = []
         rows.reserveCapacity(side * (side * 3 + 1))
-        image.pixels.withUnsafeBytes { pixels in
+        image.pixels.withUnsafeBytes { (pixels: UnsafeRawBufferPointer) in
             for y in 0..<side {
                 // Each row says first how it's filtered: not at all.
                 rows.append(0)
