@@ -7,8 +7,9 @@
 import DBus
 #endif
 
-/// The computer's power on the system bus: its battery from UPower, and
-/// its power modes from power-profiles-daemon, read, followed and chosen.
+/// The computer's power on the system bus: its battery from UPower, its
+/// power modes from power-profiles-daemon, and from logind whether it can
+/// sleep and how bright its lights are, read, followed and changed.
 public final class PowerClient: Sendable {
 
     #if canImport(DBus)
@@ -41,7 +42,75 @@ public final class PowerClient: Sendable {
             path: SystemBus.powerProfilesPath,
             interface: SystemBus.powerProfilesInterface
         )
-        return Self.state(battery: battery ?? [:], profiles: profiles ?? [:])
+        var state = Self.state(battery: battery ?? [:], profiles: profiles ?? [:])
+        if state.battery != nil {
+            state.chargeLimit = await chargeLimit()
+        }
+        let sleeps = try? await connection.callMethod(
+            destination: SystemBus.loginName,
+            path: SystemBus.loginPath,
+            interface: SystemBus.loginInterface,
+            method: DBusMember(rawValue: "CanSuspend")!
+        )
+        state.canSleep = ["yes", "challenge"].contains(sleeps?.first?.stringValue)
+        let chassis = try? await connection.getProperty(
+            destination: SystemBus.hostnameName,
+            path: SystemBus.hostnamePath,
+            interface: SystemBus.hostnameInterface,
+            name: "Chassis"
+        )
+        state.hasPowerButton = chassis?.stringValue != "vm"
+        return state
+    }
+
+    /// The limit of the first battery that has one.
+    private func chargeLimit() async -> ChargeLimit? {
+        let devices = try? await connection.callMethod(
+            destination: SystemBus.batteryName,
+            path: SystemBus.powerPath,
+            interface: SystemBus.powerInterface,
+            method: DBusMember(rawValue: "EnumerateDevices")!
+        )
+        for path in SystemBusConnection.paths(devices?.first) {
+            guard let device = try? await connection.getAllProperties(
+                destination: SystemBus.batteryName, path: path, interface: SystemBus.batteryInterface
+            ), device["ChargeThresholdSupported"] == .boolean(true) else { continue }
+            func percentage(_ name: String) -> UInt32 {
+                guard case let .uint32(value)? = device[name] else { return 0 }
+                return value
+            }
+            return ChargeLimit(
+                battery: path.rawValue,
+                isOn: device["ChargeThresholdEnabled"] == .boolean(true),
+                start: percentage("ChargeStartThreshold"),
+                end: percentage("ChargeEndThreshold")
+            )
+        }
+        return nil
+    }
+
+    /// Keeps a battery from charging all the way, or no longer.
+    public func set(_ limit: ChargeLimit, isOn: Bool) async throws {
+        guard let path = DBusObjectPath(rawValue: limit.battery) else { return }
+        try await connection.callMethod(
+            destination: SystemBus.batteryName,
+            path: path,
+            interface: SystemBus.batteryInterface,
+            method: DBusMember(rawValue: "EnableChargeThreshold")!,
+            arguments: [.boolean(isOn)]
+        )
+    }
+
+    /// Has logind make a light as bright as it says, which it does for
+    /// whoever is at the computer.
+    public func set(_ light: Backlight) async throws {
+        try await connection.callMethod(
+            destination: SystemBus.loginName,
+            path: SystemBus.loginSessionPath,
+            interface: SystemBus.loginSessionInterface,
+            method: DBusMember(rawValue: "SetBrightness")!,
+            arguments: [.string(light.subsystem), .string(light.name), .uint32(light.brightness)]
+        )
     }
 
     /// Something each time the battery or the modes change: when to read
@@ -49,6 +118,8 @@ public final class PowerClient: Sendable {
     public func changes() async -> AsyncStream<Void> {
         await SystemBusConnection.changes(on: connection, matching: [
             .propertiesChanged(path: SystemBus.batteryPath),
+            // The batteries themselves, for their limit.
+            SystemBusConnection.under(DBusObjectPath(rawValue: "/org/freedesktop/UPower/devices")!),
             .propertiesChanged(path: SystemBus.powerProfilesPath),
             .nameOwnerChanged(name: SystemBus.powerProfilesName),
             .nameOwnerChanged(name: SystemBus.batteryName),
@@ -129,6 +200,14 @@ public final class PowerClient: Sendable {
     }
 
     public func select(_ mode: PowerMode) async throws {
+        throw DesktopSettingsClient.Failure.noBus
+    }
+
+    public func set(_ limit: ChargeLimit, isOn: Bool) async throws {
+        throw DesktopSettingsClient.Failure.noBus
+    }
+
+    public func set(_ light: Backlight) async throws {
         throw DesktopSettingsClient.Failure.noBus
     }
 
