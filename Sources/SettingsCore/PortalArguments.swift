@@ -48,6 +48,14 @@ public extension SettingValue {
                 else { return nil }
                 return StringPair(first, second)
             })
+        case let .array(array) where array.type == Self.tripleType:
+            self = .stringTriples(array.compactMap { element in
+                guard case let .struct(triple) = element, triple.count == 3,
+                      case let .string(first) = triple[0], case let .string(second) = triple[1],
+                      case let .string(third) = triple[2]
+                else { return nil }
+                return StringTriple(first, second, third)
+            })
         default:
             return nil
         }
@@ -76,12 +84,21 @@ public extension SettingValue {
             .array(DBusMessageArgument.Array(type: Self.pairType, pairs.map {
                 .struct(DBusMessageArgument.Structure([.string($0.first), .string($0.second)])!)
             })!)
+        case let .stringTriples(triples):
+            .array(DBusMessageArgument.Array(type: Self.tripleType, triples.map {
+                .struct(DBusMessageArgument.Structure([.string($0.first), .string($0.second), .string($0.third)])!)
+            })!)
         }
     }
 
     /// `(ss)`.
     private static var pairType: DBusSignature.ValueType {
         .struct(DBusSignature.StructureType([.string, .string])!)
+    }
+
+    /// `(sss)`.
+    private static var tripleType: DBusSignature.ValueType {
+        .struct(DBusSignature.StructureType([.string, .string, .string])!)
     }
 
     /// The value in a variant, as `Set` takes it.
