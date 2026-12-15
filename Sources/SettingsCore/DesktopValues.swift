@@ -64,6 +64,7 @@ public struct DesktopValues: Hashable, Sendable {
     public static let namespaces = [
         mouseNamespace, touchpadNamespace, pointingStickNamespace, keyboardNamespace, inputSourcesNamespace,
         shortcutsNamespace, soundNamespace, "org.pureswift.cacao.sound", nightLightNamespace,
+        notificationsNamespace, appNotificationsNamespace, mediaNamespace,
     ]
 }
 
@@ -138,6 +139,16 @@ public protocol SettingElement: Hashable, Sendable {
     static func list(from value: SettingValue) -> [Self]?
 
     static func value(of list: [Self]) -> SettingValue
+}
+
+extension String: SettingElement {
+
+    public static func list(from value: SettingValue) -> [String]? {
+        guard case let .strings(list) = value else { return nil }
+        return list
+    }
+
+    public static func value(of list: [String]) -> SettingValue { .strings(list) }
 }
 
 extension Array: SettingRepresentable where Element: SettingElement {
