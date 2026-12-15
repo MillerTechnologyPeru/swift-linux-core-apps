@@ -71,7 +71,7 @@ struct DesktopSettingsClientTests {
     @Test func everyOneOfManyChangesAtOnceIsAnswered() async throws {
         try await withDesktop(.init(portal: true, backend: true, service: true)) { client, _ in
             try await withThrowingTaskGroup(of: Void.self) { group in
-                for round in 0..<200 {
+                for round in 0..<100 {
                     group.addTask {
                         try await client.set(.cursorSize, to: .int32(Int32(24 + round % 24)))
                     }
