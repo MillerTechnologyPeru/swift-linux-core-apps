@@ -9,7 +9,7 @@ import AppUI
 import CoreAppsUI
 import SettingsCore
 
-/// How windows and spaces work, which the window server does.
+/// How windows, the dock and spaces work.
 struct MultitaskingView: View {
 
     let settings: SettingsModel
@@ -37,6 +37,18 @@ struct MultitaskingView: View {
                 Text("Windows")
             } footer: {
                 Text("The pointer in the top left corner shows every window. A window dragged to the left or right edge of the screen fills that half of it, and to the top all of it.")
+            }
+            if values.has(DesktopValues.dockNamespace) {
+                Section {
+                    Toggle("Hide the Dock", isOn: settings.binding(.hidesDock, default: false))
+                        .frame(minHeight: Metrics.minimumTarget)
+                        .disabled(!settings.canChange)
+                        .accessibilityIdentifier("dock-autohide")
+                } header: {
+                    Text("Dock")
+                } footer: {
+                    Text("It shows when the pointer is at the bottom of the screen, and windows have its room.")
+                }
             }
             Section {
                 Picker("Spaces", selection: spaces) {
