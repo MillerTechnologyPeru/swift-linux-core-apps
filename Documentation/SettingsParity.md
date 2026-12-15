@@ -16,7 +16,7 @@ followed here, which GTK apps read too; its code isn't used.
 | Network | – | Wired, VPN, proxy | NetworkManager; the proxy through the portal |
 | Mobile Network | – | SIM, access points, mode, roaming | ModemManager |
 | Bluetooth | Switch, pair, connect, forget | – | – |
-| Displays | Scale, rotation | Resolution, refresh rate, variable refresh, arranging, mirroring, the main screen, turning one off, Night Light, HDR | Window server |
+| Displays | Arranging, mirroring, the main one, turning one off, resolution, refresh rate, variable refresh, scale, rotation, Night Light | HDR | Window server |
 | Sound | All of it | – | – |
 | Power | Battery, mode, screens off | Suspend, dimming, brightness, automatic saver, charge limit, the power button, the percentage in the menu bar | logind, UPower, window server |
 | Multitasking | – | Hot corner, resizing at the edges, spaces, which apps Command-Tab has, reopening windows at login | Window server |
@@ -42,7 +42,7 @@ By what's used every day, and by how much is there already.
 
 1. **Input.** Written.
 2. **Sound.** Written.
-3. **The rest of Displays.**
+3. **The rest of Displays.** Written.
 4. **Apps and Notifications.**
 5. **Wallpaper, the rest of Power, and Multitasking.**
 6. **System.**
