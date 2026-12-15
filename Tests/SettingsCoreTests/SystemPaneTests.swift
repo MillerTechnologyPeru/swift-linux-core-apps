@@ -90,6 +90,61 @@ import DBus
     #expect(UserAccount.problem(withPassword: "long enough", again: "long enough") == nil)
 }
 
+@Test func checksNamesAndNumbers() {
+    #expect(UserAccount.problem(withFullName: "Zoë van Dyk") == nil)
+    #expect(UserAccount.problem(withFullName: "") == nil)
+    #expect(UserAccount.problem(withFullName: "Dyk, Zoë") != nil)
+    #expect(UserAccount.problem(withFullName: "a:b") != nil)
+    #expect(UserAccount.problem(withPhoneNumber: "") == nil)
+    #expect(UserAccount.problem(withPhoneNumber: "+51 (1) 555-0100") == nil)
+    #expect(UserAccount.problem(withPhoneNumber: "555,0100") != nil)
+    #expect(UserAccount.problem(withPhoneNumber: "call me") != nil)
+    #expect(UserAccount.problem(withPhoneNumber: "--") != nil)
+}
+
+@Test func readsTheNameAndNumberOfAnAccount() {
+    func details(_ comment: String) -> [String] {
+        let details = UserAccount.details(comment: comment)
+        return [details.fullName, details.phoneNumber]
+    }
+    #expect(details("Ana Ruiz") == ["Ana Ruiz", ""])
+    #expect(details("Ana Ruiz,12,555 0199,555 0100") == ["Ana Ruiz", "555 0100"])
+    #expect(details("Ana Ruiz,,,555 0100,other") == ["Ana Ruiz", "555 0100"])
+    #expect(details("") == ["", ""])
+}
+
+#if os(Linux) || os(macOS)
+
+@Test func changesYourAccountThroughTheHelper() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("account-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let heard = folder.appendingPathComponent("heard").path
+    func client(_ ending: String) -> OwnAccountClient {
+        OwnAccountClient(command: ["/bin/sh", "-c", "{ echo \"$0\"; cat; } > '\(heard)'; \(ending)"])
+    }
+    try await client("exit 0").setDetails(fullName: "Zoë", phoneNumber: "555 0100")
+    #expect(try String(contentsOfFile: heard, encoding: .utf8) == "details\nZoë\n555 0100\n")
+    try await client("exit 0").setPassword("new one", current: "old one")
+    let lines = try String(contentsOfFile: heard, encoding: .utf8).split(separator: "\n")
+    #expect(lines.count == 3 && lines[1] == "old one" && lines[2].hasPrefix("$6$"))
+
+    await #expect(throws: SystemChangeFailure.refused(OwnAccountClient.wrongPassword)) {
+        try await client("exit 3").setPassword("new one", current: "old one")
+    }
+    await #expect(throws: SystemChangeFailure.refused("No room.")) {
+        try await client("echo 'No room.' >&2; exit 1").setDetails(fullName: "", phoneNumber: "")
+    }
+    await #expect(throws: SystemChangeFailure.notAllowed) {
+        try await client("exit 127").setDetails(fullName: "", phoneNumber: "")
+    }
+    await #expect(throws: SystemChangeFailure.unavailable) {
+        try await OwnAccountClient(command: ["/nowhere/at-all"]).setDetails(fullName: "", phoneNumber: "")
+    }
+}
+
+#endif
+
 @Test func knowsAdministratorsByTheirGroup() {
     let groups = "root:x:0:\nwheel:x:10:ana,ben\nvideo:x:28:carl\n"
     #expect(UserAccount.isAdministrator("ben", groups: groups))
