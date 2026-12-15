@@ -89,7 +89,7 @@ public final class DesktopSettingsClient: Sendable {
 
     private func readAll(destination: DBusBusName, interface: DBusInterface) async throws -> [String: [String: SettingValue]] {
         let namespaces = DBusMessageArgument.array(
-            DBusMessageArgument.Array(type: .string, (SettingKey.namespaces + InputSettings.namespaces).map { .string($0) })!
+            DBusMessageArgument.Array(type: .string, (SettingKey.namespaces + DesktopValues.namespaces).map { .string($0) })!
         )
         let reply = try await connection.callMethod(
             destination: destination,
@@ -158,7 +158,7 @@ public final class DesktopSettingsClient: Sendable {
     }
 
     /// Changes a setting of the mouse, the touchpad or the keyboard.
-    public func set<Value>(_ key: InputKey<Value>, to value: Value) async throws {
+    public func set<Value>(_ key: DesktopKey<Value>, to value: Value) async throws {
         try await set(value.settingValue, namespace: key.namespace, name: key.name)
     }
 
@@ -205,7 +205,7 @@ public final class DesktopSettingsClient: Sendable {
         throw Failure.noBus
     }
 
-    public func set<Value>(_ key: InputKey<Value>, to value: Value) async throws {
+    public func set<Value>(_ key: DesktopKey<Value>, to value: Value) async throws {
         throw Failure.noBus
     }
 

@@ -2,206 +2,83 @@
 //  InputSettings.swift
 //  CoreApps
 //
-
-/// How the mouse, the touchpad and the keyboard work, as the settings
-/// portal serves it under GNOME's keys.
-///
-/// ```swift
-/// if appearance.input[.tapToClick] == true { … }
-/// try await client.set(.tapToClick, to: false)
-/// ```
-///
-/// A value is `nil` when the desktop doesn't have the setting, as one from
-/// before it did.
-public struct InputSettings: Hashable, Sendable {
-
-    /// What was served, by namespace and then key.
-    private var values: [String: [String: SettingValue]] = [:]
-
-    public init() { }
-
-    public subscript<Value: SettingRepresentable>(key: InputKey<Value>) -> Value? {
-        get {
-            values[key.namespace]?[key.name].flatMap(Value.init(settingValue:))
-        }
-        set {
-            values[key.namespace, default: [:]][key.name] = newValue?.settingValue
-        }
-    }
-
-    /// Whether the desktop has any of a namespace's settings.
-    public func has(_ namespace: String) -> Bool {
-        values[namespace]?.isEmpty == false
-    }
-
-    /// Takes a value the portal sent. Returns whether it's one of these
-    /// and not what it was.
-    @discardableResult
-    mutating func apply(namespace: String, key: String, value: SettingValue) -> Bool {
-        guard Self.namespaces.contains(namespace), values[namespace]?[key] != value else {
-            return false
-        }
-        values[namespace, default: [:]][key] = value
-        return true
-    }
-
-    public static let mouseNamespace = "org.gnome.desktop.peripherals.mouse"
-
-    public static let touchpadNamespace = "org.gnome.desktop.peripherals.touchpad"
-
-    public static let pointingStickNamespace = "org.gnome.desktop.peripherals.pointingstick"
-
-    public static let keyboardNamespace = "org.gnome.desktop.peripherals.keyboard"
-
-    public static let inputSourcesNamespace = "org.gnome.desktop.input-sources"
-
-    /// The desktop's own, which only swift-linux-shell serves.
-    public static let shortcutsNamespace = "org.pureswift.cacao.shortcuts"
-
-    /// Every namespace a key is in, as `ReadAll` is asked for them.
-    public static let namespaces = [
-        mouseNamespace, touchpadNamespace, pointingStickNamespace, keyboardNamespace, inputSourcesNamespace,
-        shortcutsNamespace,
-    ]
-}
-
-/// A setting of the mouse, the touchpad or the keyboard, with its type.
-public struct InputKey<Value: SettingRepresentable>: Hashable, Sendable {
-
-    public let namespace: String
-
-    public let name: String
-
-    init(_ namespace: String, _ name: String) {
-        self.namespace = namespace
-        self.name = name
-    }
-}
+//  The settings of the mouse, the touchpad and the keyboard.
+//
 
 // MARK: - Keys
 
-public extension InputKey<Bool> {
+public extension DesktopKey<Bool> {
 
     /// Whether each window has its own keyboard layout.
-    static let layoutPerWindow = InputKey(InputSettings.inputSourcesNamespace, "per-window")
+    static let layoutPerWindow = DesktopKey(DesktopValues.inputSourcesNamespace, "per-window")
 
     /// Whether the right button is the main one, on mice and touchpads.
-    static let leftHanded = InputKey(InputSettings.mouseNamespace, "left-handed")
+    static let leftHanded = DesktopKey(DesktopValues.mouseNamespace, "left-handed")
 
-    static let mouseScrollsNaturally = InputKey(InputSettings.mouseNamespace, "natural-scroll")
+    static let mouseScrollsNaturally = DesktopKey(DesktopValues.mouseNamespace, "natural-scroll")
 
-    static let touchpadScrollsNaturally = InputKey(InputSettings.touchpadNamespace, "natural-scroll")
+    static let touchpadScrollsNaturally = DesktopKey(DesktopValues.touchpadNamespace, "natural-scroll")
 
-    static let tapToClick = InputKey(InputSettings.touchpadNamespace, "tap-to-click")
+    static let tapToClick = DesktopKey(DesktopValues.touchpadNamespace, "tap-to-click")
 
-    static let disabledWhileTyping = InputKey(InputSettings.touchpadNamespace, "disable-while-typing")
+    static let disabledWhileTyping = DesktopKey(DesktopValues.touchpadNamespace, "disable-while-typing")
 
     /// Off with `edgeScrolling` on, and the other way around: turning one
     /// on turns the other off.
-    static let twoFingerScrolling = InputKey(InputSettings.touchpadNamespace, "two-finger-scrolling-enabled")
+    static let twoFingerScrolling = DesktopKey(DesktopValues.touchpadNamespace, "two-finger-scrolling-enabled")
 
-    static let edgeScrolling = InputKey(InputSettings.touchpadNamespace, "edge-scrolling-enabled")
+    static let edgeScrolling = DesktopKey(DesktopValues.touchpadNamespace, "edge-scrolling-enabled")
 
-    static let keyRepeat = InputKey(InputSettings.keyboardNamespace, "repeat")
+    static let keyRepeat = DesktopKey(DesktopValues.keyboardNamespace, "repeat")
 }
 
-public extension InputKey<Double> {
+public extension DesktopKey<Double> {
 
     /// From -1 to 1, as the other speeds.
-    static let mouseSpeed = InputKey(InputSettings.mouseNamespace, "speed")
+    static let mouseSpeed = DesktopKey(DesktopValues.mouseNamespace, "speed")
 
-    static let touchpadSpeed = InputKey(InputSettings.touchpadNamespace, "speed")
+    static let touchpadSpeed = DesktopKey(DesktopValues.touchpadNamespace, "speed")
 
-    static let pointingStickSpeed = InputKey(InputSettings.pointingStickNamespace, "speed")
+    static let pointingStickSpeed = DesktopKey(DesktopValues.pointingStickNamespace, "speed")
 }
 
-public extension InputKey<PointerAcceleration> {
+public extension DesktopKey<PointerAcceleration> {
 
-    static let mouseAcceleration = InputKey(InputSettings.mouseNamespace, "accel-profile")
+    static let mouseAcceleration = DesktopKey(DesktopValues.mouseNamespace, "accel-profile")
 
-    static let pointingStickAcceleration = InputKey(InputSettings.pointingStickNamespace, "accel-profile")
+    static let pointingStickAcceleration = DesktopKey(DesktopValues.pointingStickNamespace, "accel-profile")
 }
 
-public extension InputKey<TouchpadUse> {
+public extension DesktopKey<TouchpadUse> {
 
-    static let touchpadUse = InputKey(InputSettings.touchpadNamespace, "send-events")
+    static let touchpadUse = DesktopKey(DesktopValues.touchpadNamespace, "send-events")
 }
 
-public extension InputKey<SecondaryClick> {
+public extension DesktopKey<SecondaryClick> {
 
-    static let secondaryClick = InputKey(InputSettings.touchpadNamespace, "click-method")
+    static let secondaryClick = DesktopKey(DesktopValues.touchpadNamespace, "click-method")
 }
 
-public extension InputKey<UInt32> {
+public extension DesktopKey<UInt32> {
 
     /// Milliseconds a key is held before it repeats.
-    static let keyRepeatDelay = InputKey(InputSettings.keyboardNamespace, "delay")
+    static let keyRepeatDelay = DesktopKey(DesktopValues.keyboardNamespace, "delay")
 
     /// Milliseconds between repeats.
-    static let keyRepeatInterval = InputKey(InputSettings.keyboardNamespace, "repeat-interval")
+    static let keyRepeatInterval = DesktopKey(DesktopValues.keyboardNamespace, "repeat-interval")
 }
 
-public extension InputKey<[InputSource]> {
+public extension DesktopKey<[InputSource]> {
 
-    static let inputSources = InputKey(InputSettings.inputSourcesNamespace, "sources")
+    static let inputSources = DesktopKey(DesktopValues.inputSourcesNamespace, "sources")
 }
 
-public extension InputKey<XKBOptions> {
+public extension DesktopKey<XKBOptions> {
 
-    static let keyboardOptions = InputKey(InputSettings.inputSourcesNamespace, "xkb-options")
+    static let keyboardOptions = DesktopKey(DesktopValues.inputSourcesNamespace, "xkb-options")
 }
 
 // MARK: - Values
-
-/// What a setting's value is read as.
-public protocol SettingRepresentable: Hashable, Sendable {
-
-    /// The value, or `nil` when the portal sent one of another type or one
-    /// this can't be.
-    init?(settingValue: SettingValue)
-
-    var settingValue: SettingValue { get }
-}
-
-public extension SettingRepresentable where Self: RawRepresentable<String> {
-
-    init?(settingValue: SettingValue) {
-        guard case let .string(name) = settingValue else { return nil }
-        self.init(rawValue: name)
-    }
-
-    var settingValue: SettingValue { .string(rawValue) }
-}
-
-extension Bool: SettingRepresentable {
-
-    public init?(settingValue: SettingValue) {
-        guard case let .bool(value) = settingValue else { return nil }
-        self = value
-    }
-
-    public var settingValue: SettingValue { .bool(self) }
-}
-
-extension Double: SettingRepresentable {
-
-    public init?(settingValue: SettingValue) {
-        guard case let .double(value) = settingValue else { return nil }
-        self = value
-    }
-
-    public var settingValue: SettingValue { .double(self) }
-}
-
-extension UInt32: SettingRepresentable {
-
-    public init?(settingValue: SettingValue) {
-        guard case let .uint32(value) = settingValue else { return nil }
-        self = value
-    }
-
-    public var settingValue: SettingValue { .uint32(self) }
-}
 
 /// Whether the pointer goes further the faster a device moves.
 public enum PointerAcceleration: String, CaseIterable, SettingRepresentable {
@@ -281,24 +158,6 @@ extension InputSource: SettingElement {
     public static func value(of list: [InputSource]) -> SettingValue {
         .stringPairs(list.map { .init($0.kind, $0.name) })
     }
-}
-
-/// What a setting that's a list is a list of.
-public protocol SettingElement: Hashable, Sendable {
-
-    static func list(from value: SettingValue) -> [Self]?
-
-    static func value(of list: [Self]) -> SettingValue
-}
-
-extension Array: SettingRepresentable where Element: SettingElement {
-
-    public init?(settingValue: SettingValue) {
-        guard let list = Element.list(from: settingValue) else { return nil }
-        self = list
-    }
-
-    public var settingValue: SettingValue { Element.value(of: self) }
 }
 
 /// XKB's options, such as `compose:ralt`. Those of a group, the part

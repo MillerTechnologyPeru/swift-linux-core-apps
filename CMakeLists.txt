@@ -20,7 +20,7 @@ if(POLICY CMP0157)
 endif()
 
 project(CoreApps
-  LANGUAGES Swift)
+  LANGUAGES C Swift)
 
 option(COREAPPS_BUILD_CALCULATOR "Build Calculator" ON)
 option(COREAPPS_BUILD_FILES "Build Files" ON)
@@ -134,11 +134,28 @@ if(COREAPPS_BUILD_SETTINGS)
   coreapps_add_module(SettingsCore)
   target_link_libraries(SettingsCore PUBLIC DBus)
 
+  # The sound server's client. Without libpulse it's made of stubs, and
+  # the Sound pane says there's no sound server.
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(PULSE libpulse)
+  add_library(CSound STATIC Sources/CSound/sound.c)
+  set_target_properties(CSound PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  target_include_directories(CSound
+    PUBLIC ${PROJECT_SOURCE_DIR}/Sources/CSound/include
+    PRIVATE ${PULSE_INCLUDE_DIRS})
+  if(PULSE_FOUND)
+    # The library alone: its pkg-config file also asks for -pthread, which
+    # the Swift compiler, linking the program, doesn't take.
+    target_link_libraries(CSound PRIVATE ${PULSE_LINK_LIBRARIES})
+  else()
+    message(WARNING "libpulse wasn't found, so Settings can't change the sound")
+  endif()
+
   coreapps_add_module(Settings)
   # Settings' views belong to the main actor, as SwiftPM builds them.
   target_compile_options(Settings PRIVATE
     "$<$<COMPILE_LANGUAGE:Swift>:SHELL:-default-isolation MainActor>")
-  target_link_libraries(Settings PUBLIC AppUI CoreAppsUI SettingsCore)
+  target_link_libraries(Settings PUBLIC AppUI CoreAppsUI SettingsCore CSound)
 
   coreapps_add_app(
     ID org.pureswift.settings

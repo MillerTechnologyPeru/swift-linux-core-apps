@@ -26,7 +26,7 @@ struct KeyboardView: View {
 
     var body: some View {
         Group {
-            if settings.appearance.input.has(InputSettings.keyboardNamespace) {
+            if settings.appearance.values.has(DesktopValues.keyboardNamespace) {
                 form
             } else {
                 EmptyState("Not Available", message: settings.note ?? "This desktop doesn't have settings for the keyboard.")
@@ -59,7 +59,7 @@ struct KeyboardView: View {
                 }
             }
             layouts
-            if settings.appearance.input.has(InputSettings.shortcutsNamespace) {
+            if settings.appearance.values.has(DesktopValues.shortcutsNamespace) {
                 Section {
                     Button("Keyboard Shortcuts…") { showsShortcuts = true }
                         .accessibilityIdentifier("shortcuts")
@@ -76,7 +76,7 @@ struct KeyboardView: View {
             Section("Key Repeat") {
                 Toggle("Repeat Held Keys", isOn: settings.binding(.keyRepeat, default: true))
                     .accessibilityIdentifier("key-repeat")
-                if settings.appearance.input[.keyRepeat] ?? true {
+                if settings.appearance.values[.keyRepeat] ?? true {
                     SettingSlider(title: "Delay", value: delay, range: 150 ... 1000, low: "Short", high: "Long")
                         .accessibilityIdentifier("key-repeat-delay")
                     SettingSlider(title: "Speed", value: rate, range: 5 ... 60, low: "Slow", high: "Fast")
@@ -93,7 +93,7 @@ struct KeyboardView: View {
 
     /// The layouts chosen, or the session's when none are.
     private var sources: [InputSource] {
-        let chosen = settings.appearance.input[.inputSources] ?? []
+        let chosen = settings.appearance.values[.inputSources] ?? []
         return chosen.isEmpty ? KeyboardLayoutCatalog.sessionSources() : chosen
     }
 
@@ -124,7 +124,7 @@ struct KeyboardView: View {
             Button("Add a Layout…") { isAdding = true }
                 .disabled(sources.count >= KeyboardLayoutCatalog.limit || catalog.layouts.isEmpty)
                 .accessibilityIdentifier("layout-add")
-            if sources.count > 1, settings.appearance.input[.layoutPerWindow] != nil {
+            if sources.count > 1, settings.appearance.values[.layoutPerWindow] != nil {
                 Toggle("A Layout for Each Window", isOn: settings.binding(.layoutPerWindow, default: false))
                     .accessibilityIdentifier("layout-per-window")
             }
@@ -151,14 +151,14 @@ struct KeyboardView: View {
     // MARK: Keys
 
     private func keyPicker(_ title: String, group: String, choices: [KeyChoice]) -> some View {
-        let options = settings.appearance.input[.keyboardOptions] ?? XKBOptions()
+        let options = settings.appearance.values[.keyboardOptions] ?? XKBOptions()
         let current = options[group: group] ?? ""
         // One chosen elsewhere is shown by its own name.
         let choices = choices.contains { $0.id == current } ? choices : choices + [KeyChoice(id: current, title: current)]
         return Picker(title, selection: Binding(
-            get: { settings.appearance.input[.keyboardOptions]?[group: group] ?? "" },
+            get: { settings.appearance.values[.keyboardOptions]?[group: group] ?? "" },
             set: { choice in
-                var options = settings.appearance.input[.keyboardOptions] ?? XKBOptions()
+                var options = settings.appearance.values[.keyboardOptions] ?? XKBOptions()
                 options[group: group] = choice.isEmpty ? nil : choice
                 settings.set(.keyboardOptions, to: options)
             }
@@ -172,7 +172,7 @@ struct KeyboardView: View {
 
     private var delay: Binding<Double> {
         Binding(
-            get: { Double(settings.appearance.input[.keyRepeatDelay] ?? 600) },
+            get: { Double(settings.appearance.values[.keyRepeatDelay] ?? 600) },
             set: { settings.set(.keyRepeatDelay, to: UInt32($0.rounded())) }
         )
     }
@@ -181,7 +181,7 @@ struct KeyboardView: View {
     /// them.
     private var rate: Binding<Double> {
         Binding(
-            get: { 1000 / Double(max(settings.appearance.input[.keyRepeatInterval] ?? 40, 1)) },
+            get: { 1000 / Double(max(settings.appearance.values[.keyRepeatInterval] ?? 40, 1)) },
             set: { settings.set(.keyRepeatInterval, to: UInt32((1000 / $0).rounded())) }
         )
     }

@@ -614,11 +614,22 @@ let package = Package(
                 .product(name: "DBus", package: "DBus", condition: .when(platforms: [.linux, .macOS])),
             ]
         ),
+        // Settings' client of the sound server, over PulseAudio's
+        // protocol. Where the library isn't, it compiles to stubs.
+        .target(
+            name: "CSound",
+            linkerSettings: [
+                .linkedLibrary("pulse", .when(platforms: [.linux], traits: ["Native"])),
+            ]
+        ),
         // Settings' views. Its views and model belong to the main actor,
         // as SwiftUI's do.
         .target(
             name: "Settings",
-            dependencies: ["AppUI", "CoreAppsUI", "SettingsCore"],
+            dependencies: [
+                "AppUI", "CoreAppsUI", "SettingsCore",
+                .target(name: "CSound", condition: .when(traits: ["Native", "Apple"])),
+            ],
             swiftSettings: [
                 .defaultIsolation(MainActor.self, .when(traits: ["Native", "Apple"])),
             ]

@@ -35,7 +35,7 @@ final class ShortcutsModel {
         self.settings = settings
     }
 
-    private var input: InputSettings { settings.appearance.input }
+    private var input: DesktopValues { settings.appearance.values }
 
     var custom: [CustomShortcut] { input[.customShortcuts] ?? [] }
 
@@ -115,7 +115,7 @@ struct ShortcutsView: View {
     }
 
     var body: some View {
-        let input = model.settings.appearance.input
+        let input = model.settings.appearance.values
         NavigationStack {
             Form {
                 ForEach(ShortcutAction.groups, id: \.title) { group in

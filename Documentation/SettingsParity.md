@@ -17,7 +17,7 @@ followed here, which GTK apps read too; its code isn't used.
 | Mobile Network | – | SIM, access points, mode, roaming | ModemManager |
 | Bluetooth | Switch, pair, connect, forget | – | – |
 | Displays | Scale, rotation | Resolution, refresh rate, variable refresh, arranging, mirroring, the main screen, turning one off, Night Light, HDR | Window server |
-| Sound | – | Devices, volumes, balance, each app's level, a test, the alert sound | PipeWire |
+| Sound | All of it | – | – |
 | Power | Battery, mode, screens off | Suspend, dimming, brightness, automatic saver, charge limit, the power button, the percentage in the menu bar | logind, UPower, window server |
 | Multitasking | – | Hot corner, resizing at the edges, spaces, which apps Command-Tab has, reopening windows at login | Window server |
 | Appearance | Style, accent, contrast, fonts, icons, cursor, window buttons, effects | Wallpaper | Files, which draws the desktop |
@@ -27,8 +27,8 @@ followed here, which GTK apps read too; its code isn't used.
 | Online Accounts | – | All of it | GNOME Online Accounts' daemon |
 | Sharing | – | Files, media, the name on the network | WebDAV and DLNA servers |
 | Wellbeing | – | Screen time, breaks | A service of the shell's |
-| Mouse & Touchpad | All but the test page | A page to test them on | – |
-| Keyboard | Layouts, compose key, alternate characters key | A layout for each window; seeing and changing shortcuts | Window server |
+| Mouse & Touchpad | All of it | – | – |
+| Keyboard | Layouts, one for all windows or one each, compose key, alternate characters key, shortcuts and the user's own | – | – |
 | Color | – | Profiles, calibration | colord, window server |
 | Printers | – | Adding, options, jobs | CUPS |
 | Accessibility | Contrast, cursor size and key repeat, in other panes | Text size, less motion, sticky, slow, bounce and mouse keys, zoom, visual alerts, a screen reader, an on-screen keyboard | Window server, Cacao |
@@ -40,9 +40,8 @@ followed here, which GTK apps read too; its code isn't used.
 
 By what's used every day, and by how much is there already.
 
-1. **Input.** Mouse & Touchpad and Keyboard are written. Shortcuts are left:
-   the window server has them in its code.
-2. **Sound.**
+1. **Input.** Written.
+2. **Sound.** Written.
 3. **The rest of Displays.**
 4. **Apps and Notifications.**
 5. **Wallpaper, the rest of Power, and Multitasking.**

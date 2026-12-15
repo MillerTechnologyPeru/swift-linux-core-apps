@@ -147,23 +147,23 @@ final class SettingsModel {
 
     /// Changes how the mouse, the touchpad or the keyboard works, in the
     /// same way.
-    func set<Value>(_ key: InputKey<Value>, to value: Value) {
-        guard let client, canChange, appearance.input[key] != value else { return }
-        let old = appearance.input[key]
-        appearance.input[key] = value
+    func set<Value>(_ key: DesktopKey<Value>, to value: Value) {
+        guard let client, canChange, appearance.values[key] != value else { return }
+        let old = appearance.values[key]
+        appearance.values[key] = value
         Task {
             do {
                 try await client.set(key, to: value)
             } catch {
-                appearance.input[key] = old
+                appearance.values[key] = old
                 problem = "The setting couldn't be changed: \(error)"
             }
         }
     }
 
     /// A setting for a control, with what it shows while it isn't known.
-    func binding<Value>(_ key: InputKey<Value>, default value: Value) -> Binding<Value> {
-        Binding(get: { self.appearance.input[key] ?? value }, set: { self.set(key, to: $0) })
+    func binding<Value>(_ key: DesktopKey<Value>, default value: Value) -> Binding<Value> {
+        Binding(get: { self.appearance.values[key] ?? value }, set: { self.set(key, to: $0) })
     }
 
     func setColorScheme(_ scheme: ColorSchemePreference) {

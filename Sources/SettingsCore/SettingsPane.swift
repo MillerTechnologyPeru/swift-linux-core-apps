@@ -54,17 +54,16 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
     /// sidebar has the shape it will, and say they aren't here yet.
     public var isAvailable: Bool {
         switch self {
-        case .wifi, .bluetooth, .displays, .mouse, .keyboard, .power, .appearance, .about: true
-        case .sound, .defaultApps: false
+        case .wifi, .bluetooth, .displays, .mouse, .keyboard, .sound, .power, .appearance, .about: true
+        case .defaultApps: false
         }
     }
 
     /// What a pane will need, for one that isn't here yet.
     public var plannedService: String? {
         switch self {
-        case .sound: "choosing outputs and inputs through PipeWire"
         case .defaultApps: "choosing apps for files and links through launch services"
-        case .wifi, .bluetooth, .displays, .mouse, .keyboard, .power, .appearance, .about: nil
+        case .wifi, .bluetooth, .displays, .mouse, .keyboard, .sound, .power, .appearance, .about: nil
         }
     }
 
@@ -76,7 +75,7 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
         case .displays: "screen monitor scale rotation resolution"
         case .mouse: "pointer cursor speed acceleration tap click scroll natural trackpad left-handed"
         case .keyboard: "layout language input source typing compose key repeat accents shortcuts keys"
-        case .sound: "volume speakers output input microphone"
+        case .sound: "volume speakers headphones output input microphone balance alert mute apps"
         case .power: "battery energy saver screen off lock idle"
         case .appearance: "dark light accent color contrast font icons cursor theme window buttons effects"
         case .defaultApps: "browser mail open with"
