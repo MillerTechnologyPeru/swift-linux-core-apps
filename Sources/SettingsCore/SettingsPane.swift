@@ -13,8 +13,9 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
     case keyboard
     case sound
     case power
+    case notifications
     case appearance
-    case defaultApps
+    case apps
     case about
 
     public var id: String { rawValue }
@@ -29,7 +30,8 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
         case .sound: "Sound"
         case .power: "Power"
         case .appearance: "Appearance"
-        case .defaultApps: "Default Apps"
+        case .notifications: "Notifications"
+        case .apps: "Apps"
         case .about: "About"
         }
     }
@@ -45,25 +47,9 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
         case .sound: "speaker.wave.2"
         case .power: "battery.100percent"
         case .appearance: "circle.lefthalf.filled"
-        case .defaultApps: "square.grid.2x2"
+        case .notifications: "bell"
+        case .apps: "square.grid.2x2"
         case .about: "info.circle"
-        }
-    }
-
-    /// Whether the pane does anything yet. The others are listed so the
-    /// sidebar has the shape it will, and say they aren't here yet.
-    public var isAvailable: Bool {
-        switch self {
-        case .wifi, .bluetooth, .displays, .mouse, .keyboard, .sound, .power, .appearance, .about: true
-        case .defaultApps: false
-        }
-    }
-
-    /// What a pane will need, for one that isn't here yet.
-    public var plannedService: String? {
-        switch self {
-        case .defaultApps: "choosing apps for files and links through launch services"
-        case .wifi, .bluetooth, .displays, .mouse, .keyboard, .sound, .power, .appearance, .about: nil
         }
     }
 
@@ -78,7 +64,8 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
         case .sound: "volume speakers headphones output input microphone balance alert mute apps"
         case .power: "battery energy saver screen off lock idle"
         case .appearance: "dark light accent color contrast font icons cursor theme window buttons effects"
-        case .defaultApps: "browser mail open with"
+        case .notifications: "do not disturb banners alerts lock screen"
+        case .apps: "default browser mail open with permissions camera microphone location storage removable media disk usb card"
         case .about: "computer name version memory storage processor"
         }
     }
@@ -102,7 +89,7 @@ public enum SettingsPane: String, CaseIterable, Hashable, Sendable, Identifiable
     public static let groups: [(title: String, panes: [SettingsPane])] = [
         ("Connections", [.wifi, .bluetooth]),
         ("Device", [.displays, .mouse, .keyboard, .sound, .power]),
-        ("Personal", [.appearance, .defaultApps]),
+        ("Personal", [.appearance, .notifications, .apps]),
         ("System", [.about]),
     ]
 }

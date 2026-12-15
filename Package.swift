@@ -235,6 +235,9 @@ let package = Package(
                 "AppUI", "CoreAppsUI", "FilesCore",
                 .target(name: "FilesPortal", condition: .when(traits: ["Native"])),
                 .target(name: "FilesVolumes", condition: .when(traits: ["Native"])),
+                .product(name: "DBus", package: "DBus", condition: .when(platforms: [.linux, .macOS], traits: ["Native"])),
+                // What the desktop's settings have done about disks put in.
+                .target(name: "SettingsCore", condition: .when(traits: ["Native"])),
                 .product(name: "CacaoHost", package: "Cacao", condition: .when(traits: ["Native"])),
                 .product(name: "CacaoIconTheme", package: "Cacao", condition: .when(traits: ["Native"])),
             ]
@@ -611,6 +614,7 @@ let package = Package(
         .target(
             name: "SettingsCore",
             dependencies: [
+                "FilesCore",
                 .product(name: "DBus", package: "DBus", condition: .when(platforms: [.linux, .macOS])),
             ]
         ),
@@ -627,7 +631,7 @@ let package = Package(
         .target(
             name: "Settings",
             dependencies: [
-                "AppUI", "CoreAppsUI", "SettingsCore",
+                "AppUI", "CoreAppsUI", "FilesCore", "SettingsCore",
                 .target(name: "CSound", condition: .when(traits: ["Native", "Apple"])),
             ],
             swiftSettings: [
@@ -643,7 +647,7 @@ let package = Package(
         .testTarget(
             name: "SettingsCoreTests",
             dependencies: [
-                "SettingsCore",
+                "FilesCore", "SettingsCore",
                 .product(name: "DBus", package: "DBus", condition: .when(platforms: [.linux, .macOS])),
             ]
         ),

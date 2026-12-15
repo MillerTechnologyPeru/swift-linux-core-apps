@@ -132,6 +132,16 @@ enum UDisksObjects {
         #expect(DiskVolume.shown(volumes).map(\.name) == ["Pictures.img", "STICK"])
     }
 
+    @Test func onlyWhatWasPutInArrives() {
+        var stick = DiskVolume(objectPath: "/stick", device: "/dev/sdb1")
+        stick.isAutomatic = true
+        var card = stick
+        card.objectPath = "/card"
+        // A disk nobody has mounted by itself, such as another system's.
+        let other = DiskVolume(objectPath: "/other", device: "/dev/vda5")
+        #expect(DiskVolume.arrived([stick, card, other], since: ["/stick"]) == [card])
+    }
+
     @Test func aVolumeWithoutALabelIsNamedBySizeAndDrive() {
         let volume = DiskVolume(objectPath: "/x", device: "/dev/sdc1", size: 32_000_000_000, drive: .init(objectPath: "/d", vendor: "SanDisk", model: "Ultra"))
         #expect(volume.name == "32 GB Volume on SanDisk Ultra")

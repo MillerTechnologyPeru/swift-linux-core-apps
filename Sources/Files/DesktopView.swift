@@ -194,6 +194,8 @@ struct DesktopView: View {
             // dialogs open as windows of this program.
             FileChooserHost.shared.register(openWindow)
             Task { await FileChooserHost.serve() }
+            // And where disks and cards put in are seen to.
+            Task { await MediaWatcher.shared.run { openWindow(id: FilesApp.browserID, value: $0) } }
         }
         .alert("Couldn't Do That", isPresented: failureIsShown) {
             Button("OK") { model.failure = nil }

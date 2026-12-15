@@ -99,7 +99,7 @@ public final class UDisksClient: Sendable {
             } else {
                 mountPoints = []
             }
-            volumes.append(DiskVolume(
+            var volume = DiskVolume(
                 objectPath: path,
                 device: bytes(block["PreferredDevice"]) ?? bytes(block["Device"]) ?? "",
                 label: string(block["IdLabel"]),
@@ -111,7 +111,9 @@ public final class UDisksClient: Sendable {
                 isSystem: bool(block["HintSystem"]),
                 isIgnored: bool(block["HintIgnore"]),
                 hintName: string(block["HintName"])
-            ))
+            )
+            volume.isAutomatic = bool(block["HintAuto"])
+            volumes.append(volume)
         }
         return volumes.sorted { $0.objectPath < $1.objectPath }
     }

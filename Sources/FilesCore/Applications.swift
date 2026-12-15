@@ -60,6 +60,9 @@ public struct Application: Hashable, Sendable, Identifiable {
     /// The desktops it isn't shown in.
     public var notShowIn: [String]
 
+    /// The types of files and links it opens, as `MimeType` lists them.
+    public var mimeTypes: [String] = []
+
     /// Whether it's left out of lists of apps.
     public var noDisplay: Bool
 
@@ -178,6 +181,7 @@ extension Application {
             file: file,
             source: source
         )
+        mimeTypes = list("MimeType").filter { !$0.isEmpty }
     }
 
     /// The command to run, split into arguments with field codes removed.
@@ -190,6 +194,41 @@ extension Application {
             !(argument.count == 2 && argument.hasPrefix("%"))
         }
         return arguments.isEmpty ? nil : arguments.map { $0.replacingOccurrences(of: "%%", with: "%") }
+    }
+
+    /// The command to open files or links with it: the field code in it
+    /// that takes them replaced by as many as it takes. Nil when it has no
+    /// command.
+    ///
+    /// - Parameter targets: Files as `file:` URLs, and links.
+    public func commandLine(opening targets: [URL]) -> [String]? {
+        guard let exec, !targets.isEmpty else { return commandLine }
+        func path(_ url: URL) -> String { url.isFileURL ? url.path : url.absoluteString }
+        var command: [String] = []
+        var takes = false
+        for argument in Applications.splitArguments(exec) {
+            switch argument {
+            case "%f":
+                command.append(path(targets[0]))
+                takes = true
+            case "%F":
+                command += targets.map(path)
+                takes = true
+            case "%u":
+                command.append(targets[0].absoluteString)
+                takes = true
+            case "%U":
+                command += targets.map(\.absoluteString)
+                takes = true
+            case _ where argument.count == 2 && argument.hasPrefix("%") && argument != "%%":
+                break
+            default:
+                command.append(argument.replacingOccurrences(of: "%%", with: "%"))
+            }
+        }
+        guard !command.isEmpty else { return nil }
+        // One that doesn't say where they go gets them at the end.
+        return takes ? command : command + targets.map(path)
     }
 
     /// Whether lists of apps show it on these desktops: not `NoDisplay` or
@@ -325,8 +364,13 @@ public enum Applications {
     /// The command that starts an app: its own, or for one that runs in a
     /// terminal, the first terminal installed running it. Nil when there's
     /// no command, or no terminal for one that needs it.
-    public static func commandLine(for app: Application, isInstalled: (String) -> Bool = { Applications.isInstalled($0) }) -> [String]? {
-        guard let command = app.commandLine else {
+    ///
+    /// - Parameter targets: Files and links for it to open.
+    public static func commandLine(
+        for app: Application, opening targets: [URL] = [],
+        isInstalled: (String) -> Bool = { Applications.isInstalled($0) }
+    ) -> [String]? {
+        guard let command = app.commandLine(opening: targets) else {
             return nil
         }
         guard app.terminal else {
@@ -338,10 +382,10 @@ public enum Applications {
         return [terminal] + (terminalOptions[terminal] ?? ["-e"]) + command
     }
 
-    /// Starts an app.
-    public static func launch(_ app: Application) throws {
+    /// Starts an app, with files or links to open if any.
+    public static func launch(_ app: Application, opening targets: [URL] = []) throws {
         #if os(Linux)
-        guard let command = commandLine(for: app) else {
+        guard let command = commandLine(for: app, opening: targets) else {
             throw FileOperations.Failure.unsupported(
                 app.terminal && app.commandLine != nil
                     ? "“\(app.name)” runs in a terminal, and no terminal was found."

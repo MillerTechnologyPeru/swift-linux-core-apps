@@ -42,17 +42,15 @@ public enum FileOpener {
 
     /// Whether files can be opened in other programs here.
     public static var canOpen: Bool {
-        #if os(macOS)
+        #if os(macOS) || os(Linux)
         true
-        #elseif os(Linux)
-        find("xdg-open") != nil
         #else
         false
         #endif
     }
 
-    /// Opens a file with the program the desktop has for its kind, or
-    /// starts the app an app's bundle is.
+    /// Opens a file with the app chosen for its kind, or starts the app an
+    /// app's bundle is.
     public static func open(_ file: URL) throws {
         #if os(Linux)
         if let app = AppBundle(url: file) {
@@ -63,8 +61,13 @@ public enum FileOpener {
         #if os(macOS)
         try run(URL(fileURLWithPath: "/usr/bin/open"), [file.path])
         #elseif os(Linux)
+        if let app = DefaultApps.current().app(opening: file) {
+            try Applications.launch(app, opening: [file])
+            return
+        }
+        // It may know of another way, as by a browser it finds.
         guard let opener = find("xdg-open") else {
-            throw FileOperations.Failure.unsupported("There is nothing to open files with.")
+            throw FileOperations.Failure.unsupported("No app here opens “\(file.lastPathComponent)”.")
         }
         try run(opener, [file.path])
         #else
