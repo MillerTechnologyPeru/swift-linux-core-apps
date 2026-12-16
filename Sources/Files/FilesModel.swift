@@ -77,13 +77,18 @@ final class FilesModel: ObservableObject {
     }
 
     /// Makes a change, remembering it for undoing and showing why if it
-    /// can't be made.
+    /// can't be made. One that stops part way is remembered as far as it
+    /// got.
     func perform(_ body: () throws -> FileChange?) {
         do {
             if let change = try body() {
                 undoStack.record(change)
                 follow(change)
             }
+        } catch let partial as PartialChange {
+            undoStack.record(partial.change)
+            follow(partial.change)
+            failure = partial.localizedDescription
         } catch {
             failure = error.localizedDescription
         }
@@ -108,12 +113,16 @@ final class FilesModel: ObservableObject {
     }
 
     func undo() {
+        let count = undoStack.undone.count
         do { try undoStack.undo() } catch { failure = error.localizedDescription }
+        if undoStack.undone.count > count, let change = undoStack.undone.last { follow(change) }
         changes += 1
     }
 
     func redo() {
+        let count = undoStack.done.count
         do { try undoStack.redo() } catch { failure = error.localizedDescription }
+        if undoStack.done.count > count, let change = undoStack.done.last { follow(change) }
         changes += 1
     }
 
@@ -151,7 +160,7 @@ final class FilesModel: ObservableObject {
     }
 
     func link(_ items: [URL], in folder: URL) {
-        perform { .created(try items.map { try FileOperations.link(to: $0, in: folder) }) }
+        perform { .created(try FileOperations.links(to: items, in: folder)) }
     }
 
     func compress(_ items: [URL]) {
@@ -171,13 +180,18 @@ final class FilesModel: ObservableObject {
     }
 
     /// Puts what's on the clipboard into a folder. Items that were cut are
-    /// moved, and leave the clipboard.
+    /// moved, and leave the clipboard; any that couldn't be stay on it.
     func paste(into folder: URL) {
         guard let clipboard else { return }
+        var failed = true
         perform {
             if clipboard.isCut {
+                defer {
+                    let left = clipboard.items.filter { FileManager.default.fileExists(atPath: $0.path) }
+                    self.clipboard = failed && !left.isEmpty ? Clipboard(items: left, isCut: true) : nil
+                }
                 let moved = try FileOperations.move(clipboard.items, to: folder)
-                self.clipboard = nil
+                failed = false
                 return .moved(moved)
             }
             return .created(try FileOperations.copy(clipboard.items, to: folder).map(\.destination))
