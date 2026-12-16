@@ -78,6 +78,12 @@ public struct FontFace: Hashable, Sendable, Identifiable {
     /// Whether the face comes from a variable font.
     public var isVariable: Bool
 
+    /// What the face looks like, where its file or its name says.
+    public var category: FontCategory?
+
+    /// Whether the characters are all as wide, as in a terminal.
+    public var isFixedWidth: Bool
+
     /// The languages the face can write, as tags such as `en` and `zh-tw`.
     public var languages: [String]
 
@@ -94,6 +100,8 @@ public struct FontFace: Hashable, Sendable, Identifiable {
         slant: Slant = .upright,
         format: String? = nil,
         isVariable: Bool = false,
+        category: FontCategory? = nil,
+        isFixedWidth: Bool = false,
         languages: [String] = [],
         location: Location = .system
     ) {
@@ -107,6 +115,8 @@ public struct FontFace: Hashable, Sendable, Identifiable {
         self.slant = slant
         self.format = format
         self.isVariable = isVariable
+        self.category = category
+        self.isFixedWidth = isFixedWidth
         self.languages = languages
         self.location = location
     }

@@ -23,7 +23,8 @@ public struct FontConfigLibrary: FontLibrary {
     /// What's asked of fontconfig for each face.
     private static let keys: [FontConfig.Pattern.Key] = [
         .family, .familyLanguage, .style, .styleLanguage, .fullName, .fullNameLanguage, .postScriptName,
-        .file, .index, .weight, .width, .slant, .fontFormat, .variable, .namedInstance, .outline, .languages,
+        .file, .index, .weight, .width, .slant, .fontFormat, .variable, .namedInstance, .outline, .spacing,
+        .languages,
     ]
 
     public func faces() -> [FontFace] {
@@ -67,7 +68,7 @@ public struct FontConfigLibrary: FontLibrary {
         let variable = instanced.union(patterns.filter { $0.isVariable == true }.compactMap(Self.font))
         // Many faces share a file.
         var locations: [URL: FontFace.Location] = [:]
-        return patterns.compactMap { pattern in
+        let faces: [FontFace] = patterns.compactMap { pattern in
             guard let font = Self.font(of: pattern), let family = Self.name(pattern, .family, .familyLanguage) else {
                 return nil
             }
@@ -86,10 +87,12 @@ public struct FontConfigLibrary: FontLibrary {
                 slant: Self.slant(pattern.integer(for: .slant)),
                 format: pattern.fontFormat,
                 isVariable: variable.contains(font),
+                isFixedWidth: Self.isFixedWidth(spacing: pattern.integer(for: .spacing)),
                 languages: pattern.languages(),
                 location: place
             )
         }
+        return faces.describedByFiles()
     }
 
     /// The font a pattern is of, whichever of its instances.
@@ -115,6 +118,12 @@ public struct FontConfigLibrary: FontLibrary {
         return names.first
     }
 
+    /// Whether fontconfig's spacing is that of a terminal's font. Dual is,
+    /// where Chinese characters are as wide as two letters.
+    static func isFixedWidth(spacing: Int32?) -> Bool {
+        (spacing ?? 0) >= 90
+    }
+
     private static func slant(_ value: Int32?) -> FontFace.Slant {
         switch value {
         case 100?: .italic
@@ -125,6 +134,8 @@ public struct FontConfigLibrary: FontLibrary {
 }
 
 private extension FontConfig.Pattern.Key {
+
+    static let spacing = FontConfig.Pattern.Key(rawValue: "spacing")
 
     /// The languages of the names, in the order of the names.
     static let familyLanguage = FontConfig.Pattern.Key(rawValue: "familylang")

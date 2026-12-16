@@ -76,6 +76,11 @@ final class FontBookModel {
         didSet { if scope != oldValue { search() } }
     }
 
+    /// What the families listed look like.
+    var filter = FontFilter() {
+        didSet { if filter != oldValue { search() } }
+    }
+
     var query = "" {
         didSet { if query != oldValue { search() } }
     }
@@ -132,7 +137,9 @@ final class FontBookModel {
             let faces = family.faces.filter(scope.includes)
             return faces.isEmpty ? nil : FontFamily(name: family.name, faces: faces)
         }
-        families = FontSearch(query, among: scoped.flatMap(\.faces)).filter(scoped)
+        // Before searching, which leaves out faces a family is known by.
+        let filtered = filter.filter(scoped)
+        families = FontSearch(query, among: filtered.flatMap(\.faces)).filter(filtered)
     }
 
     /// A family with all its faces, whatever is searched for.

@@ -50,6 +50,16 @@ import Testing
         #expect(try self.face([FontMaker.name([])]).embedding == nil)
     }
 
+    @Test func readsFixedWidth() throws {
+        #expect(try face([FontMaker.post(isFixedPitch: true)]).isFixedWidth)
+        #expect(try !face([FontMaker.post(isFixedPitch: false), FontMaker.os2()]).isFixedWidth)
+        #expect(try face([FontMaker.os2(panose: [2, 11, 5, 9])]).isFixedWidth)
+        #expect(try face([FontMaker.os2(panose: [0, 0, 0, 9])]).isFixedWidth)
+        #expect(try !face([FontMaker.os2(panose: [2, 11, 5, 4])]).isFixedWidth)
+        // The digit is something else where the font isn't for text.
+        #expect(try !face([FontMaker.os2(panose: [4, 0, 0, 9])]).isFixedWidth)
+    }
+
     @Test func readsAxesAndInstances() throws {
         var fvar = FontMaker.uint32(0x0001_0000) + FontMaker.uint16(16) + FontMaker.uint16(2)
         fvar += FontMaker.uint16(2) + FontMaker.uint16(20) + FontMaker.uint16(2) + FontMaker.uint16(12)
@@ -125,7 +135,7 @@ import Testing
     private func readAll(_ data: Data) {
         for face in OpenTypeFile(data: data)?.faces ?? [] {
             for id in UInt16(0) ... 19 { _ = face.name(.init(rawValue: id)) }
-            _ = (face.embedding, face.vendor, face.weightClass, face.axes, face.namedInstances, face.characterRanges)
+            _ = (face.embedding, face.vendor, face.weightClass, face.category, face.isFixedWidth, face.axes, face.namedInstances, face.characterRanges)
         }
     }
 
@@ -133,6 +143,7 @@ import Testing
         let font = FontMaker.collection([[
             FontMaker.name([.init(id: 1, text: "Font")]),
             FontMaker.os2(),
+            FontMaker.post(isFixedPitch: false),
             FontMaker.cmap(platform: 3, encoding: 1, FontMaker.segments([(0x20, 0x7E, 1)])),
             ("fvar", FontMaker.uint32(0x0001_0000) + FontMaker.uint16(16) + FontMaker.uint16(2)
                 + FontMaker.uint16(1) + FontMaker.uint16(20) + FontMaker.uint16(1) + FontMaker.uint16(8)

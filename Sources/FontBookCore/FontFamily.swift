@@ -43,6 +43,18 @@ public struct FontFamily: Hashable, Sendable, Identifiable {
         }
     }
 
+    /// What the family looks like: what its regular face does or, where that
+    /// one doesn't say, the nearest to it that does.
+    public var category: FontCategory? {
+        regularFace?.category ?? faces.filter { $0.category != nil }.min { lhs, rhs in
+            Self.distanceFromRegular(lhs) < Self.distanceFromRegular(rhs)
+        }?.category
+    }
+
+    /// Whether the family's characters are all as wide, as in its regular
+    /// face.
+    public var isFixedWidth: Bool { regularFace?.isFixedWidth ?? false }
+
     private static func distanceFromRegular(_ face: FontFace) -> Int {
         abs(face.width - 100) * 10_000 + (face.slant == .upright ? 0 : 5_000) + abs(face.weight - 400) * 2
             + (face.format == "Type 1" ? 1 : 0)

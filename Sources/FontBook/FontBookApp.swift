@@ -73,7 +73,8 @@ struct FontBookView: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .padding(.horizontal, Metrics.screenPadding)
-                .padding(.vertical, 8)
+                .padding(.top, 8)
+                filterBar
                 list
             }
             .navigationTitle("Font Book")
@@ -125,6 +126,34 @@ struct FontBookView: View {
         )
     }
 
+    /// What the list is narrowed by.
+    private var filterBar: some View {
+        @Bindable var model = model
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                Picker("Category", selection: $model.filter.category) {
+                    Text("Any Category").tag(FontCategory?.none)
+                    ForEach(FontCategory.allCases, id: \.self) { category in
+                        Text(category.title).tag(FontCategory?.some(category))
+                    }
+                }
+                .accessibilityIdentifier("category")
+                Picker("Width", selection: $model.filter.isFixedWidth) {
+                    Text("Any Width").tag(false)
+                    Text("Fixed Width").tag(true)
+                }
+                .accessibilityIdentifier("width")
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .font(.footnote)
+            .padding(.horizontal, Metrics.screenPadding)
+            .padding(.vertical, 8)
+        }
+        // As tall as the menus, leaving the list the rest.
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
     /// The families, always there for its selection, with what's said when
     /// there are none over it.
     private var list: some View {
@@ -143,12 +172,29 @@ struct FontBookView: View {
             } else if !model.families.isEmpty {
                 EmptyView()
             } else if !model.query.isEmpty {
-                EmptyState("No Results", message: "No font matches “\(model.query)”.")
+                EmptyState("No Results", message: model.filter.isEmpty
+                    ? "No font matches “\(model.query)”."
+                    : "No font of that kind matches “\(model.query)”.")
+            } else if !model.filter.isEmpty {
+                EmptyState("No Fonts", message: "No font here is of that kind.")
             } else if model.scope == .user {
                 EmptyState("No Fonts of Yours", message: "Fonts you install are listed here. Open a font file to install it.")
             } else {
                 EmptyState("No Fonts")
             }
+        }
+    }
+}
+
+private extension FontCategory {
+
+    var title: String {
+        switch self {
+        case .sansSerif: "Sans Serif"
+        case .serif: "Serif"
+        case .script: "Script"
+        case .display: "Display"
+        case .symbol: "Symbols"
         }
     }
 }
