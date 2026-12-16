@@ -149,7 +149,8 @@ public struct UndoStack: Sendable {
         case let .trashed(transfers, trash):
             let items = trash.items()
             return each(transfers, reverted: { .restored($0, trash) }, left: { .trashed($0, trash) }) { transfer in
-                guard let item = items.first(where: { $0.url.standardizedFileURL == transfer.destination.standardizedFileURL }) else {
+                // By their paths: the URL of a folder may end in a slash or not.
+                guard let item = items.first(where: { $0.url.standardizedFileURL.path == transfer.destination.standardizedFileURL.path }) else {
                     throw FileOperations.Failure.missing(transfer.source.lastPathComponent)
                 }
                 return try trash.restore(item)
