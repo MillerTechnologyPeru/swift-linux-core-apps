@@ -132,3 +132,55 @@ import Testing
         #expect(VideoLocation.percentDecoded("%zz") == "%zz")
     }
 }
+
+@Suite struct ResumePointsTests {
+
+    @Test func aVideoLeftPartWayGoesOnFromThere() {
+        var points = ResumePoints()
+        points.note(600.7, of: 5400, for: "/Videos/A film.mkv")
+        #expect(points.position(for: "/Videos/A film.mkv") == 600)
+        #expect(points.position(for: "/Videos/Another.mkv") == nil)
+        points.note(700, of: 5400, for: "/Videos/A film.mkv")
+        #expect(points.position(for: "/Videos/A film.mkv") == 700)
+    }
+
+    @Test func oneHardlyBegunOrOverOrShortStartsAgain() {
+        var points = ResumePoints()
+        points.note(600, of: 5400, for: "a")
+        points.note(5, of: 5400, for: "a")
+        #expect(points.position(for: "a") == nil)
+        points.note(600, of: 5400, for: "a")
+        points.note(5350, of: 5400, for: "a")
+        #expect(points.position(for: "a") == nil)
+        points.note(40, of: 60, for: "b")
+        #expect(points.position(for: "b") == nil)
+        points.note(40, of: nil, for: "c")
+        #expect(points == ResumePoints())
+    }
+
+    @Test func pointsAreReadBack() {
+        var points = ResumePoints()
+        points.note(100, of: 1000, for: "/one two")
+        points.note(200, of: 1000, for: "/three")
+        points.note(200, of: 1000, for: "/a\nline")
+        #expect(points.text == "200 /three\n100 /one two\n")
+        #expect(ResumePoints(points.text) == points)
+        #expect(ResumePoints("nonsense\n-5 /a\n12\n50 /b") == ResumePoints("50 /b\n"))
+    }
+
+    @Test func onlyTheLastAreKept() {
+        var points = ResumePoints()
+        for index in 0...ResumePoints.limit { points.note(100, of: 1000, for: "/\(index)") }
+        #expect(points.position(for: "/0") == nil)
+        #expect(points.position(for: "/1") == 100)
+    }
+}
+
+@Suite struct LoadingClockTests {
+
+    @Test func aFileBeingOpenedIsNotLive() {
+        #expect(PlaybackClock(position: 0, duration: nil, isLoading: true).remainingText == "-:--")
+        #expect(PlaybackClock(position: 0, duration: nil).remainingText == "Live")
+        #expect(PlaybackClock(position: 10, duration: 60, isLoading: true).remainingText == "-0:50")
+    }
+}
