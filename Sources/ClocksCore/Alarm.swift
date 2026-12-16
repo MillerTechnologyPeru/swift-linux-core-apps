@@ -117,10 +117,16 @@ public struct Alarm: Identifiable, Hashable, Codable, Sendable {
 
     /// Whether the alarm went off between two moments: after the first,
     /// and at or before the second.
-    public func goesOff(after earlier: LocalTime, until later: LocalTime) -> Bool {
+    ///
+    /// - Parameter elapsed: The seconds that passed between them. A clock
+    ///   set back to the day before looks like one six days on, which this
+    ///   tells apart.
+    public func goesOff(after earlier: LocalTime, until later: LocalTime, elapsed: Double = 0) -> Bool {
         guard let wait = secondsUntilNext(from: earlier) else { return false }
+        let week = 7 * 86_400.0
         var span = later.secondsIntoDay - earlier.secondsIntoDay
         span += Double(((later.weekday - earlier.weekday) % 7 + 7) % 7) * 86_400
+        if span > week / 2, elapsed < week / 2 { span -= week }
         return wait <= span
     }
 }
