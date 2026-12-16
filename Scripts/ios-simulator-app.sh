@@ -19,7 +19,9 @@ name=${2:-$product}
 cd "$(dirname "$0")/.."
 
 arch=$(uname -m)
-triple="$arch-apple-ios17.0-simulator"
+# The oldest iOS the package runs on, as Package.swift has it.
+minimum=18.0
+triple="$arch-apple-ios$minimum-simulator"
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
 
 swift build --traits Apple --triple "$triple" --sdk "$sdk" --product "$product"
@@ -46,7 +48,7 @@ cat > "$app/Info.plist" <<PLIST
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>CFBundleShortVersionString</key><string>0.1</string>
-    <key>MinimumOSVersion</key><string>17.0</string>
+    <key>MinimumOSVersion</key><string>$minimum</string>
     <key>UILaunchScreen</key><dict/>
     <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
     <key>CFBundleSupportedPlatforms</key><array><string>iPhoneSimulator</string></array>
