@@ -231,6 +231,15 @@ public struct Recurrence: Hashable, Codable, Sendable {
         }
     }
 
+    /// The rule for an event moved to another day. One that repeats weekly
+    /// on the day it starts goes with it; the days of any other rule stay.
+    public func moved(from old: CivilDate, to new: CivilDate) -> Recurrence {
+        guard frequency == .weekly, weekdays == [WeekdayRule(weekday: old.weekday)] else { return self }
+        var moved = self
+        moved.weekdays = [WeekdayRule(weekday: new.weekday)]
+        return moved
+    }
+
     /// The preset this rule is, if it's one, leaving its end aside.
     public func preset(startingOn start: CivilDate) -> Preset? {
         var plain = self
