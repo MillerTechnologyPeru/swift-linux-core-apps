@@ -114,9 +114,27 @@ public enum CalendarText {
     /// The alerts the editor offers, in minutes before.
     public static let alertChoices = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10_080]
 
-    /// `At time of event`, `15 minutes before`, `1 day before`.
-    public static func alert(_ minutes: Int?) -> String {
+    /// The alerts the editor offers for an all-day event: at 9:00 in the
+    /// morning, on its day or before it.
+    public static let allDayAlertChoices = [-540, 900, 2340, 9540]
+
+    /// The alert of an event made all-day, or no longer, nearest to the one
+    /// it had.
+    public static func alert(_ minutes: Int?, changedToAllDay isAllDay: Bool) -> Int? {
+        guard let minutes else { return nil }
+        let timed = [0, 1440, 2880, 10_080]
+        let (from, to) = isAllDay ? (timed, allDayAlertChoices) : (allDayAlertChoices, timed)
+        return to[from.lastIndex { $0 <= minutes } ?? 0]
+    }
+
+    /// `At time of event`, `15 minutes before`, `1 day before`; for an
+    /// all-day event `On the day at 9:00`, `1 day before at 9:00`.
+    public static func alert(_ minutes: Int?, isAllDay: Bool = false) -> String {
         guard let minutes else { return "None" }
+        if isAllDay, let days = allDayAlertChoices.firstIndex(of: minutes) {
+            return ["On the day", "1 day before", "2 days before", "1 week before"][days] + " at 9:00"
+        }
+        if minutes < 0 { return "\(duration(-minutes)) after it starts" }
         switch minutes {
         case 0: return "At time of event"
         case 10_080: return "1 week before"
