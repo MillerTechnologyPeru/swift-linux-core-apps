@@ -165,6 +165,20 @@ import Testing
         withExtendedLifetime(watcher) { }
     }
 
+    @Test func watcherLeavesTheFoldersBelowIfAskedTo() async throws {
+        let folder = Folder()
+        try folder.write("a", in: "shown/below", contents: "")
+        let changes = Counter()
+        let watcher = FolderWatcher(folders: [folder.folder("shown")], isDeep: false, delay: 0.05) { changes.add() }
+        try folder.write("b", in: "shown/below", contents: "")
+        try await Task.sleep(for: .milliseconds(300))
+        // Nothing for what's in the folder below.
+        #expect(changes.value == 0)
+        try folder.write("c", in: "shown", contents: "")
+        #expect(await wait(for: 1, in: changes))
+        withExtendedLifetime(watcher) { }
+    }
+
     @Test func watcherFollowsALink() async throws {
         // As /var/lib/linux-app, a link to /data/apps.
         let folder = Folder()
