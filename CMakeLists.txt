@@ -1,6 +1,6 @@
-# Builds the native apps, Calculator, Files, Software, Settings and Font Book, as
-# programs on Cacao for a system image (Buildroot and the like), and installs each
-# as an AppRuntime app bundle of format version 1:
+# Builds the native apps, Calculator, Files, Software, Settings, Font Book and
+# System Monitor, as programs on Cacao for a system image (Buildroot and the
+# like), and installs each as an AppRuntime app bundle of format version 1:
 #
 #   <prefix>/lib/linux-app/<id>.app/{manifest.json, run.sh, bin/<arch>/<program>}
 #
