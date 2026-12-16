@@ -75,7 +75,7 @@ struct AppearanceView: View {
                     Toggle("Desktop Effects", isOn: effects)
                         .accessibilityIdentifier("effects")
                     if appearance.values.has(DesktopValues.effectsNamespace) {
-                        Toggle("Blur Behind the Dock and Menu Bar", isOn: model.binding(.blursBackground, default: true))
+                        Toggle("Blur Behind the Dock and Menu Bar", isOn: model.binding(.blursBackground, default: false))
                             .disabled(appearance.effects == false)
                             .accessibilityIdentifier("blur")
                     }
