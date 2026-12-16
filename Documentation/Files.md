@@ -95,7 +95,7 @@ What the file manager does beside what GNOME Files does, feature by feature. The
 | Undo and redo | Done for create, rename, move, trash and restore | Menu seen on iOS; not used |
 | Delete for good, after asking | Done | Not by hand |
 | Name conflicts when copying | Partly: both are kept, the newcomer numbered. Replace and skip exist in `FilesCore` with no dialog to choose them | |
-| Progress, pause and cancel | Partly: none. A copy or move appears under its name only when it's whole, and one of several that fails leaves the others done and undoable. Operations run to the end on the main thread, so a large copy freezes the window | |
+| Progress, pause and cancel | Partly: none. A copy or move appears under its name only when it's whole, and when one of several fails, those before it stay done and can be undone. Operations run to the end on the main thread, so a large copy freezes the window | |
 | Clipboard shared with other apps | Missing: Cacao's clipboard carries text | |
 | Drag and drop | Missing: Cacao's is within a window | |
 | Open with another program | Done on Linux: the apps whose desktop entries have the file's type, and Always Use It to make one the usual | Not by hand |
