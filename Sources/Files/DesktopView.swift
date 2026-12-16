@@ -34,7 +34,7 @@ final class DesktopModel: ObservableObject {
     @Published private(set) var ground = Color.black
 
     /// The pictures to choose from, as last looked for.
-    @Published private(set) var wallpaperChoices: [URL] = []
+    @Published private(set) var wallpaperChoices: [WallpaperChoice] = []
 
     @Published var selection: Set<URL> = []
 
@@ -82,7 +82,7 @@ final class DesktopModel: ObservableObject {
             // One chosen before there was a setting for it.
             if let old = preferences.wallpaper {
                 if Wallpapers.file(appearance.values[.wallpaper]) == nil {
-                    await set(URL(fileURLWithPath: (old as NSString).expandingTildeInPath))
+                    await set(WallpaperChoice(URL(fileURLWithPath: (old as NSString).expandingTildeInPath)))
                 }
                 preferences.wallpaper = nil
                 save()
@@ -146,34 +146,35 @@ final class DesktopModel: ObservableObject {
 
     /// Finds the pictures that can be a wallpaper.
     func lookForWallpapers() async {
-        let found = await Task.detached(priority: .utility) { Wallpapers.list(in: Wallpapers.folders(), limit: 12) }.value
+        let found = await Task.detached(priority: .utility) { Wallpapers.choices(in: Wallpapers.folders(), limit: 12) }.value
         if found != wallpaperChoices { wallpaperChoices = found }
     }
 
     /// Draws a picture behind the icons, or the accent gradient for `nil`.
-    func setWallpaper(_ file: URL?) {
+    func setWallpaper(_ choice: WallpaperChoice?) {
         arguments = []
         if settings != nil {
             Task {
-                await set(file)
+                await set(choice)
                 loadWallpaper()
             }
         } else {
-            preferences.wallpaper = file?.path
+            preferences.wallpaper = choice?.light.path
             save()
             loadWallpaper()
         }
     }
 
-    /// Sets it for light and dark alike.
-    private func set(_ file: URL?) async {
+    /// Sets each for its own, or the one for light and dark alike.
+    private func set(_ choice: WallpaperChoice?) async {
         guard let settings else { return }
-        let uri = file?.absoluteString ?? ""
+        let light = choice?.light.absoluteString ?? ""
+        let dark = choice?.dark?.absoluteString ?? light
         do {
-            try await settings.set(.wallpaper, to: uri)
-            try await settings.set(.darkWallpaper, to: uri)
-            appearance.values[.wallpaper] = uri
-            appearance.values[.darkWallpaper] = uri
+            try await settings.set(.wallpaper, to: light)
+            try await settings.set(.darkWallpaper, to: dark)
+            appearance.values[.wallpaper] = light
+            appearance.values[.darkWallpaper] = dark
         } catch {
             failure = "The wallpaper couldn't be changed: \(error)"
         }
@@ -319,8 +320,8 @@ struct DesktopView: View {
             let choices = model.wallpaperChoices
             if !choices.isEmpty {
                 Divider()
-                ForEach(choices, id: \.self) { file in
-                    Button(file.lastPathComponent) { model.setWallpaper(file) }
+                ForEach(choices) { choice in
+                    Button(choice.title) { model.setWallpaper(choice) }
                 }
             }
         }

@@ -59,6 +59,29 @@ private func temporaryFolder() throws -> URL {
     #expect(Wallpapers.list(in: [folder], chosen: folder.appendingPathComponent("b.png")).count == 3)
 }
 
+@Test func lightAndDarkPicturesAreOneWallpaper() throws {
+    let folder = try temporaryFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try FileManager.default.createDirectory(at: folder.appendingPathComponent("gnome"), withIntermediateDirectories: true)
+    let names = [
+        "gnome/lcd-rainbow-l.jpg", "gnome/lcd-rainbow-d.jpg", "gnome/lone-d.jpg", "gnome/only-l.jpg",
+        "Hill-Day.png", "Hill-Night.jpg", "wallpaper-10.jpg", "wallpaper-2.jpg", "only-d.jpg",
+    ]
+    for name in names {
+        try Data([1]).write(to: folder.appendingPathComponent(name))
+    }
+    let choices = Wallpapers.choices(in: [folder])
+    // Two in different folders aren't a pair, and neither is one alone.
+    #expect(choices.map(\.title) == ["Hill", "Lcd Rainbow", "lone-d", "only-l", "only-d", "wallpaper-2", "wallpaper-10"])
+    #expect(choices.map { $0.dark?.lastPathComponent } == ["Hill-Night.jpg", "lcd-rainbow-d.jpg", nil, nil, nil, nil, nil])
+    // Either of two is that wallpaper, and one from elsewhere is first.
+    let night = folder.appendingPathComponent("Hill-Night.jpg")
+    #expect(Wallpapers.choices(in: [folder], chosen: night).count == 7)
+    #expect(choices.filter { $0.contains(night) }.map(\.title) == ["Hill"])
+    #expect(!choices[0].contains(nil))
+    #expect(Wallpapers.choices(in: [folder], chosen: URL(fileURLWithPath: "/x.png"), limit: 3).map(\.title) == ["x", "Hill", "Lcd Rainbow"])
+}
+
 @Test func sleepsOnlyWhenItsToldTo() {
     var values = DesktopValues()
     #expect(values.sleepDelay(isOnBattery: true) == 0)
