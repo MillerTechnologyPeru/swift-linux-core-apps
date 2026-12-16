@@ -1,0 +1,61 @@
+//
+//  SearchView.swift
+//  CoreApps
+//
+
+#if Native || Apple
+
+import AppUI
+import CalendarCore
+import CoreAppsUI
+import Foundation
+
+/// Finds events by what they're called, where they are and their notes: the
+/// ones to come first, and then those that are over.
+struct SearchView: View {
+
+    @EnvironmentObject private var store: CalendarStore
+
+    /// Called with the occurrence picked, or `nil` if none was.
+    let done: (Occurrence?) -> Void
+
+    @State private var text = ""
+
+    var body: some View {
+        NavigationStack {
+            results
+                .navigationTitle("Find Events")
+                .searchable(text: $text, prompt: Text("Title, place or notes"))
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { done(nil) }
+                    }
+                }
+        }
+    }
+
+    @ViewBuilder
+    private var results: some View {
+        let found = Agenda.search(store.shownEvents, for: text, now: store.now)
+        if found.isEmpty {
+            EmptyState(text.trimmingCharacters(in: .whitespaces).isEmpty ? "Find Events" : "No Events Found")
+        } else {
+            List(found) { occurrence in
+                Button {
+                    done(occurrence)
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(CalendarText.relativeDate(occurrence.start.date, today: store.today))
+                            .font(.caption)
+                            .foregroundStyle(Color.secondary)
+                        OccurrenceRow(occurrence: occurrence, day: occurrence.start.date)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+            .listStyle(.plain)
+        }
+    }
+}
+
+#endif
