@@ -6,6 +6,7 @@
 #if Native || Apple
 
 import AppUI
+import CoreAppsUI
 import FilesCore
 import Foundation
 
@@ -37,10 +38,10 @@ struct Clipboard: Equatable {
 @MainActor
 final class FilesModel: ObservableObject {
 
-    @Published var options = ListingOptions()
+    @Published var options: ListingOptions { didSet { keep() } }
 
     /// Whether folders show as a grid of icons rather than a list.
-    @Published var showsGrid = false
+    @Published var showsGrid: Bool { didSet { keep() } }
 
     @Published var clipboard: Clipboard?
 
@@ -57,6 +58,31 @@ final class FilesModel: ObservableObject {
     let starred = Starred.user()
 
     let folders = UserFolders()
+
+    /// How folders are shown, kept between runs.
+    private struct Settings: Codable {
+        var options: ListingOptions
+        var showsGrid: Bool
+    }
+
+    init() {
+        let settings = KeptFile.settings(Settings.self, of: "files")
+        options = settings?.options ?? ListingOptions()
+        showsGrid = settings?.showsGrid ?? false
+    }
+
+    private func keep() {
+        KeptFile.keep(Settings(options: options, showsGrid: showsGrid), of: "files")
+    }
+
+    /// Reads the listings again as a folder is changed by others, for as
+    /// long as the task runs.
+    func follow(_ folder: URL) async {
+        let (changed, changes) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        let watcher = FolderWatcher(folders: [folder], isDeep: false) { changes.yield() }
+        for await _ in changed { self.changes += 1 }
+        withExtendedLifetime(watcher) { }
+    }
 
     /// Whether the installed apps are listed: desktop entries are Linux's.
     var showsApplications: Bool {
