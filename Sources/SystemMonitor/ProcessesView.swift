@@ -132,7 +132,9 @@ struct ProcessDetailView: View {
 
     private func details(_ use: ProcessUse) -> some View {
         let process = use.process
-        let canEnd = model.control.canEnd(process)
+        let isYours = model.control.canEnd(process)
+        // One that ended stays until what started it asks how it went.
+        let canEnd = isYours && process.state != .ended
         return Form {
             Section {
                 row("Processor", UseText.percent(use.processor))
@@ -162,7 +164,13 @@ struct ProcessDetailView: View {
                     .disabled(!canEnd)
                     .accessibilityIdentifier("force-quit")
             } footer: {
-                Text(canEnd ? "Quitting asks the process to end, and lets it save first." : "Only your own processes can be ended here.")
+                if !isYours {
+                    Text("Only your own processes can be ended here.")
+                } else if canEnd {
+                    Text("Quitting asks the process to end, and lets it save first.")
+                } else {
+                    Text("It has ended, and goes once what started it takes note.")
+                }
             }
         }
         .confirmationDialog("Force “\(process.name)” to quit?", isPresented: $isForcing, titleVisibility: .visible) {
