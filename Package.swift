@@ -49,6 +49,7 @@ let package = Package(
         .executable(name: "camera", targets: ["CameraNative"]),
         .executable(name: "settings", targets: ["SettingsNative"]),
         .executable(name: "font-book", targets: ["FontBookNative"]),
+        .executable(name: "screenshot", targets: ["ScreenshotNative"]),
         // Shared.
         .library(name: "AppUI", targets: ["AppUI"]),
         .library(name: "CoreAppsUI", targets: ["CoreAppsUI"]),
@@ -71,6 +72,7 @@ let package = Package(
         .library(name: "CameraCore", targets: ["CameraCore"]),
         .library(name: "SettingsCore", targets: ["SettingsCore"]),
         .library(name: "FontBookCore", targets: ["FontBookCore"]),
+        .library(name: "ScreenshotCore", targets: ["ScreenshotCore"]),
     ],
     traits: [
         .trait(
@@ -691,6 +693,35 @@ let package = Package(
         .testTarget(
             name: "FontBookCoreTests",
             dependencies: ["FontBookCore", "FilesCore"]
+        ),
+
+        // MARK: - Screenshot
+
+        // What Screenshot asks the desktop's screenshot tool for, and the
+        // screenshots it saved.
+        .target(
+            name: "ScreenshotCore",
+            dependencies: ["FilesCore"]
+        ),
+        // Screenshot's window. It runs CacaoScreenshot, which no guest
+        // may, so it is a program on Cacao only.
+        .target(
+            name: "Screenshot",
+            dependencies: ["AppUI", "CoreAppsUI", "FilesCore", "ScreenshotCore"],
+            swiftSettings: [
+                .defaultIsolation(MainActor.self, .when(traits: ["Native"])),
+            ]
+        ),
+        .executableTarget(
+            name: "ScreenshotNative",
+            dependencies: [
+                .target(name: "Screenshot", condition: .when(traits: ["Native"])),
+                "ScreenshotCore",
+            ]
+        ),
+        .testTarget(
+            name: "ScreenshotCoreTests",
+            dependencies: ["ScreenshotCore", "FilesCore"]
         ),
     ]
 )
