@@ -61,8 +61,45 @@ public enum WallpaperPlacement: String, CaseIterable, SettingRepresentable, Iden
     }
 }
 
+/// A wallpaper to choose: a picture, or two of the same thing, one for light
+/// and one for dark.
+public struct WallpaperChoice: Hashable, Sendable, Identifiable {
+
+    public let light: URL
+
+    /// The one for dark, where that's another.
+    public let dark: URL?
+
+    public let title: String
+
+    public init(_ picture: URL) {
+        light = picture
+        dark = nil
+        title = picture.deletingPathExtension().lastPathComponent
+    }
+
+    public init(light: URL, dark: URL, name: String) {
+        self.light = light
+        self.dark = dark
+        title = name.split(whereSeparator: { $0 == "-" || $0 == "_" })
+            .map { $0.prefix(1).uppercased() + $0.dropFirst() }
+            .joined(separator: " ")
+    }
+
+    public var id: URL { light }
+
+    /// Whether a picture is either of its own.
+    public func contains(_ picture: URL?) -> Bool {
+        guard let path = picture?.standardizedFileURL.path else { return false }
+        return light.standardizedFileURL.path == path || dark?.standardizedFileURL.path == path
+    }
+}
+
 /// The pictures there are for the desktop.
 public enum Wallpapers {
+
+    /// How the names of two that go together end, as GNOME's do and others'.
+    private static let pairEndings = [("-l", "-d"), ("-light", "-dark"), ("-day", "-night")]
 
     /// Where a setting's URI is, or `nil` for the desktop's own.
     public static func file(_ uri: String?) -> URL? {
@@ -108,7 +145,7 @@ public enum Wallpapers {
             let items = (try? FileManager.default.contentsOfDirectory(
                 at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles
             )) ?? []
-            for item in items.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            for item in items.sorted(by: { $0.lastPathComponent.compare($1.lastPathComponent, options: .numeric) == .orderedAscending }) {
                 if Picture.canBe(item) {
                     found.append(item)
                 } else if depth > 0, (try? item.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
@@ -126,5 +163,37 @@ public enum Wallpapers {
             }
         }
         return Array(found.prefix(limit))
+    }
+
+    /// The wallpapers in some folders, with two pictures that are the light
+    /// and the dark of one thing as one. One chosen from elsewhere is first.
+    public static func choices(in folders: [URL], chosen: URL? = nil, limit: Int = 80) -> [WallpaperChoice] {
+        var found = choices(of: list(in: folders, limit: .max))
+        if let chosen, !found.prefix(limit).contains(where: { $0.contains(chosen) }) {
+            found.insert(WallpaperChoice(chosen), at: 0)
+        }
+        return Array(found.prefix(limit))
+    }
+
+    /// Pictures as wallpapers: those whose names are the same but for how
+    /// they end, in the same folder, are one, where the light one was.
+    static func choices(of pictures: [URL]) -> [WallpaperChoice] {
+        func key(_ folder: URL, _ name: String) -> String { folder.path + "/" + name.lowercased() }
+        let byName = Dictionary(
+            pictures.map { (key($0.deletingLastPathComponent(), $0.deletingPathExtension().lastPathComponent), $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        var pairs: [URL: WallpaperChoice] = [:]
+        var dark: Set<URL> = []
+        for picture in pictures {
+            let name = picture.deletingPathExtension().lastPathComponent
+            for (lightEnding, darkEnding) in pairEndings where name.lowercased().hasSuffix(lightEnding) {
+                let stem = String(name.dropLast(lightEnding.count))
+                guard !stem.isEmpty, let other = byName[key(picture.deletingLastPathComponent(), stem + darkEnding)] else { continue }
+                pairs[picture] = WallpaperChoice(light: picture, dark: other, name: stem)
+                dark.insert(other)
+            }
+        }
+        return pictures.filter { !dark.contains($0) }.map { pairs[$0] ?? WallpaperChoice($0) }
     }
 }
