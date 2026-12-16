@@ -83,6 +83,24 @@ private func ascii(_ text: String) -> [UInt8] { Array(text.utf8) }
         }
     }
 
+    @Test func textPastedWithOtherLineEndingsGetsTheFiles() throws {
+        var file = try TextFile(bytes: ascii("one\r\ntwo\r\n"))
+        file.text += "three\r\nfour\rfive\n"
+        #expect(file.bytes == ascii("one\r\ntwo\r\nthree\r\nfour\r\nfive\r\n"))
+        let unix = TextFile(text: "one\r\ntwo\n")
+        #expect(unix.bytes == ascii("one\ntwo\n"))
+    }
+
+    @Test func utf16ThatIsntWholeIsDamaged() throws {
+        let whole = try TextFile(bytes: [0xFF, 0xFE, 0x3C, 0xD8, 0xB5, 0xDF])
+        #expect(whole.text == "🎵")
+        #expect(!whole.isDamaged)
+        // A byte left over, and half of a pair.
+        #expect(try TextFile(bytes: [0xFF, 0xFE, 0x68, 0x00, 0x69]).isDamaged)
+        #expect(try TextFile(bytes: [0xFF, 0xFE, 0x3C, 0xD8, 0x68, 0x00]).isDamaged)
+        #expect(try !TextFile(bytes: ascii("plain")).isDamaged)
+    }
+
     @Test func nonASCIITextRoundTrips() throws {
         let text = "naïve — 日本語 🎵\n"
         let file = try TextFile(bytes: ascii(text))
