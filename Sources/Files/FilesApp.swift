@@ -189,6 +189,7 @@ public struct BrowserView: View {
                     }
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { FileJobsBar(jobs: model.jobs) }
         // Another place starts from itself, with nothing opened.
         .onChange(of: place) { _, _ in
             path = []
@@ -199,6 +200,10 @@ public struct BrowserView: View {
                 renamedBookmark = nil
                 if let name { model.renameBookmark(bookmark.url, to: name) }
             }
+        }
+        .sheet(isPresented: isAsking) {
+            ConflictView()
+                .environmentObject(model)
         }
         #if Native
         .task { await disks.follow() }
@@ -238,6 +243,12 @@ public struct BrowserView: View {
 
     private var failureIsShown: Binding<Bool> {
         Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } })
+    }
+
+    /// Whether names that are taken are being asked about. Closing the
+    /// sheet in another way leaves everything as it was.
+    private var isAsking: Binding<Bool> {
+        Binding(get: { model.pending != nil }, set: { if !$0 { model.pending = nil } })
     }
 
     private var places: some View {
