@@ -7,7 +7,7 @@
 # with a launcher in <prefix>/bin that runs the bundle's run.sh, a desktop
 # entry in <prefix>/share/applications that docks and app menus list, and, for
 # Files, the registrations of the desktop portal's file chooser. Swift, Cacao,
-# DBus, FontConfig and SDL3 are the installed ones, found where the compiler finds its own
+# DBus, HardwareKit, FontConfig and SDL3 are the installed ones, found where the compiler finds its own
 # modules, or in search paths given in CMAKE_Swift_FLAGS.
 #
 # SwiftPM (Package.swift) stays the way to develop and test the apps, and
@@ -83,7 +83,7 @@ endif()
 # What the desktop's settings are, which Files follows for disks put in.
 if(COREAPPS_BUILD_FILES OR COREAPPS_BUILD_SETTINGS)
   coreapps_add_module(SettingsCore)
-  target_link_libraries(SettingsCore PUBLIC FilesCore DBus)
+  target_link_libraries(SettingsCore PUBLIC FilesCore DBus HardwareKit HardwareKitDBus)
 endif()
 
 if(COREAPPS_BUILD_FILES)
