@@ -53,6 +53,7 @@ struct ViewerView: View {
                 EmptyState("No Images", message: "There is nothing left to show here.")
             }
         }
+        .background { keys }
         .navigationTitle(sequence.current?.lastPathComponent ?? "Images")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -66,7 +67,7 @@ struct ViewerView: View {
         }
         .sheet(isPresented: $showsInfo) {
             if let url = sequence.current {
-                ImageInfoView(url: url, loaded: try? store.image(at: url).get()) { showsInfo = false }
+                ImageInfoView(url: url, loaded: try? store.image(at: url)?.get()) { showsInfo = false }
             }
         }
         .alert("Couldn't Do That", isPresented: failureIsShown) {
@@ -85,6 +86,14 @@ struct ViewerView: View {
     @ViewBuilder
     private func content(_ url: URL) -> some View {
         switch store.image(at: url) {
+        case nil:
+            ZStack {
+                Color.black
+                ProgressView()
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                bar(percentage: nil)
+            }
         case let .success(loaded):
             GeometryReader { proxy in
                 canvas(loaded, in: proxy.size)
@@ -203,6 +212,27 @@ struct ViewerView: View {
         .background(Color.secondary.opacity(0.12))
     }
 
+    /// The keys that do what the bar and the menu do.
+    private var keys: some View {
+        let isEnabled = !showsInfo && failure == nil
+        return ZStack {
+            Color.clear.onShortcut(.leftArrow, modifiers: [], isEnabled: isEnabled) { show(next: false) }
+            Color.clear.onShortcut(.rightArrow, modifiers: [], isEnabled: isEnabled) { show(next: true) }
+            Color.clear.onShortcut(.space, modifiers: [], isEnabled: isEnabled) { show(next: true) }
+            // Plus is the equals sign with Shift on many keyboards.
+            ForEach([[], .shift] as [EventModifiers], id: \.rawValue) { modifiers in
+                Color.clear.onShortcut("=", modifiers: modifiers, isEnabled: isEnabled) { change { $0.zoom(by: 1.5) } }
+            }
+            Color.clear.onShortcut("+", modifiers: [], isEnabled: isEnabled) { change { $0.zoom(by: 1.5) } }
+            Color.clear.onShortcut("-", modifiers: [], isEnabled: isEnabled) { change { $0.zoom(by: 1 / 1.5) } }
+            Color.clear.onShortcut("0", modifiers: [], isEnabled: isEnabled) { change { $0.fit() } }
+            Color.clear.onShortcut("1", modifiers: [], isEnabled: isEnabled) { change { $0.setZoom($0.actualSizeZoom) } }
+            Color.clear.onShortcut("r", modifiers: [], isEnabled: isEnabled) { change { $0.rotate() } }
+            Color.clear.onShortcut("r", modifiers: .shift, isEnabled: isEnabled) { change { $0.rotate(clockwise: false) } }
+        }
+        .accessibilityHidden(true)
+    }
+
     // MARK: Actions
 
     /// Goes to the next image or the one before, showing it whole.
@@ -215,7 +245,7 @@ struct ViewerView: View {
     }
 
     private func change(_ body: (inout Viewport) -> Void) {
-        guard let url = sequence.current, let loaded = try? store.image(at: url).get() else { return }
+        guard let url = sequence.current, let loaded = try? store.image(at: url)?.get() else { return }
         var next = resolved(loaded, in: nil)
         body(&next)
         viewport = next

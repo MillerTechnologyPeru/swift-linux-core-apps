@@ -60,6 +60,10 @@ public struct TextFile: Hashable, Sendable {
 
     public var lineEnding: LineEnding
 
+    /// Whether some of the file's bytes were no characters, and read as
+    /// `\u{FFFD}`: writing the text back loses them.
+    public private(set) var isDamaged = false
+
     public init(text: String = "", encoding: TextEncoding = .utf8, lineEnding: LineEnding = .lineFeed) {
         self.text = text
         self.encoding = encoding
@@ -99,6 +103,8 @@ public struct TextFile: Hashable, Sendable {
                 index += 2
             }
             text = String(decoding: units, as: UTF16.self)
+            // Half a character at the end, or of a pair.
+            isDamaged = body.count % 2 != 0 || !text.utf16.elementsEqual(units)
         default:
             guard !body.contains(0) else { throw Failure.binary }
             if let valid = Self.utf8(body) {
@@ -113,6 +119,15 @@ public struct TextFile: Hashable, Sendable {
         lineEnding = Self.lineEnding(of: text)
         self.encoding = encoding
         self.text = Self.normalized(text)
+    }
+
+    /// Whether a file that starts with some bytes is text, as far as they
+    /// tell: they're UTF-8, but for a character cut short at their end, or
+    /// marked as UTF-16.
+    public static func looksLikeText(_ start: [UInt8]) -> Bool {
+        if start.starts(with: [0xFF, 0xFE]) || start.starts(with: [0xFE, 0xFF]) { return true }
+        guard !start.contains(0) else { return false }
+        return (0...min(3, start.count)).contains { utf8(start.dropLast($0)) != nil }
     }
 
     /// Bytes as UTF-8, or `nil` if they aren't.
@@ -169,8 +184,10 @@ public struct TextFile: Hashable, Sendable {
         return String(result)
     }
 
-    /// The file's bytes, in its encoding and with its line endings.
+    /// The file's bytes, in its encoding and with its line endings, which
+    /// text pasted with others gets too.
     public var bytes: [UInt8] {
+        let text = Self.normalized(text)
         var scalars = String.UnicodeScalarView()
         if lineEnding == .lineFeed {
             scalars = text.unicodeScalars

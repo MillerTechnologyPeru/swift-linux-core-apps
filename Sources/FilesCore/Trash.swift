@@ -86,9 +86,13 @@ public struct Trash: Hashable, Sendable {
             }
             let destination = files.appendingPathComponent(name)
             do {
-                try manager.moveItem(at: item, to: destination)
+                try FileOperations.moveItem(item, to: destination)
             } catch {
-                try? manager.removeItem(at: recordURL)
+                // An item from another disk may be here and there both:
+                // then it keeps its record, to be found by.
+                if !FileOperations.isTaken(destination) {
+                    try? manager.removeItem(at: recordURL)
+                }
                 throw error
             }
             return destination
@@ -120,13 +124,22 @@ public struct Trash: Hashable, Sendable {
     @discardableResult
     public func restore(_ item: Item) throws -> URL {
         let manager = FileManager.default
-        guard !manager.fileExists(atPath: item.originalURL.path) else {
+        guard !FileOperations.isTaken(item.originalURL) else {
             throw FileOperations.Failure.nameTaken(item.originalURL.lastPathComponent)
         }
         try manager.createDirectory(at: item.originalURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try manager.moveItem(at: item.url, to: item.originalURL)
+        try FileOperations.moveItem(item.url, to: item.originalURL)
         try? manager.removeItem(at: recordURL(of: item))
         return item.originalURL
+    }
+
+    /// Puts trashed items back where they were.
+    ///
+    /// - Returns: Where the items are now.
+    /// - Throws: A `PartialChange` if some had been put back.
+    @discardableResult
+    public func restore(_ items: [Item]) throws -> [URL] {
+        try FileOperations.each(items, as: { .restored($0, self) }) { try restore($0) }
     }
 
     /// Deletes a trashed item, for good.
@@ -135,15 +148,28 @@ public struct Trash: Hashable, Sendable {
         try? FileManager.default.removeItem(at: recordURL(of: item))
     }
 
-    /// Deletes everything in the trash, for good.
+    /// Deletes everything in the trash, for good. What can't be deleted
+    /// stays, with its record, and the rest goes.
     public func empty() throws {
         let manager = FileManager.default
-        for folder in [files, info] {
-            let contents = (try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-            for url in contents {
+        var problem: (any Error)?
+        for url in (try? manager.contentsOfDirectory(at: files, includingPropertiesForKeys: nil)) ?? [] {
+            do {
                 try manager.removeItem(at: url)
+            } catch {
+                problem = problem ?? error
             }
         }
+        for record in (try? manager.contentsOfDirectory(at: info, includingPropertiesForKeys: nil)) ?? [] {
+            let name = record.deletingPathExtension().lastPathComponent
+            guard !FileOperations.isTaken(files.appendingPathComponent(name)) else { continue }
+            do {
+                try manager.removeItem(at: record)
+            } catch {
+                problem = problem ?? error
+            }
+        }
+        if let problem { throw problem }
     }
 
     private func recordURL(of item: Item) -> URL {

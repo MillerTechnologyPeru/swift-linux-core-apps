@@ -55,30 +55,35 @@ public enum BatchRename: Hashable, Sendable {
         return nil
     }
 
-    /// Renames items.
+    /// What stops items from being renamed, each in the folder it's in.
+    public func problem(for items: [URL]) -> String? {
+        let renamed = zip(items, names(for: items.map(\.lastPathComponent)).map(FileName.cleaned))
+        for (folder, pairs) in Dictionary(grouping: renamed, by: { $0.0.deletingLastPathComponent().standardizedFileURL }) {
+            var seen = FileOperations.names(in: folder).subtracting(pairs.map(\.0.lastPathComponent))
+            for (_, name) in pairs {
+                if let problem = FileName.problem(with: name) { return problem.localizedDescription }
+                if !seen.insert(name).inserted { return "Two items would be named “\(name)”." }
+            }
+        }
+        return nil
+    }
+
+    /// Renames items, each in the folder it's in: all of them, or none if
+    /// one can't be.
     ///
     /// - Returns: Where each went, for undoing.
+    @discardableResult
     public func apply(to items: [URL]) throws -> [Transfer] {
-        let names = names(for: items.map(\.lastPathComponent)).map(FileName.cleaned)
-        guard let folder = items.first?.deletingLastPathComponent() else { return [] }
-        let renamed = Set(items.map(\.lastPathComponent))
-        let others = FileOperations.names(in: folder).subtracting(renamed)
-        if let problem = problem(for: items.map(\.lastPathComponent), among: others) {
+        if let problem = problem(for: items) {
             throw FileOperations.Failure.unsupported(problem)
         }
-        // Through names of their own first, so that swapping two names, or
-        // shifting a numbered run by one, can't collide half way.
-        var staged: [(URL, URL, URL)] = []
-        for (item, name) in zip(items, names) where name != item.lastPathComponent {
-            let temporary = folder.appendingPathComponent(".rename-\(UUID().uuidString)")
-            try FileManager.default.moveItem(at: item, to: temporary)
-            staged.append((item, temporary, folder.appendingPathComponent(name)))
+        let names = names(for: items.map(\.lastPathComponent)).map(FileName.cleaned)
+        let transfers = zip(items, names).compactMap { item, name in
+            name == item.lastPathComponent ? nil : Transfer(
+                source: item, destination: item.deletingLastPathComponent().appendingPathComponent(name)
+            )
         }
-        var transfers: [Transfer] = []
-        for (source, temporary, destination) in staged {
-            try FileManager.default.moveItem(at: temporary, to: destination)
-            transfers.append(Transfer(source: source, destination: destination))
-        }
+        try FileOperations.rename(transfers)
         return transfers
     }
 }

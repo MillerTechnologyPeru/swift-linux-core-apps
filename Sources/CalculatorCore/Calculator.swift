@@ -41,6 +41,10 @@ public struct Calculator: Equatable, Sendable {
     /// The value shown when no number is being typed.
     private var value: Double = 0
 
+    /// Whether the value shown is a right side of its own, as a percentage
+    /// is, rather than the left side still showing.
+    private var isOperand = false
+
     /// The left side of a pending operation.
     private var accumulator: Double?
 
@@ -55,7 +59,7 @@ public struct Calculator: Equatable, Sendable {
     public init() { }
 
     public static func == (lhs: Calculator, rhs: Calculator) -> Bool {
-        lhs.entry == rhs.entry && lhs.value == rhs.value && lhs.accumulator == rhs.accumulator
+        lhs.entry == rhs.entry && lhs.value == rhs.value && lhs.isOperand == rhs.isOperand && lhs.accumulator == rhs.accumulator
             && lhs.pending == rhs.pending && lhs.isError == rhs.isError
             && lhs.last?.operation == rhs.last?.operation && lhs.last?.operand == rhs.last?.operand
     }
@@ -73,7 +77,7 @@ public struct Calculator: Equatable, Sendable {
 
     /// The operation waiting for its right side, for a key to show as active.
     public var pendingOperation: Operation? {
-        entry == nil ? pending : nil
+        entry == nil && !isOperand ? pending : nil
     }
 
     /// Whether clear will remove only the entry.
@@ -104,17 +108,23 @@ public struct Calculator: Equatable, Sendable {
             guard text.filter({ $0 != "-" && $0 != "." }).count < Self.maximumDigits else { return }
             text += "\(digit)"
             entry = text
+            isOperand = false
         case .decimalPoint:
             var text = entry ?? "0"
             guard !text.contains(".") else { return }
             text += "."
             entry = text
+            isOperand = false
         case let .operation(operation):
-            if entry != nil || accumulator == nil {
+            if entry != nil || isOperand || accumulator == nil {
                 apply()
+                guard !isError else { return }
+                accumulator = value
+            } else if let accumulator {
+                // Another operator in place of the last, its right side not
+                // given or cleared.
+                value = accumulator
             }
-            guard !isError else { return }
-            accumulator = value
             pending = operation
             entry = nil
         case .equals:
@@ -144,14 +154,18 @@ public struct Calculator: Equatable, Sendable {
             } else if value == 0 {
                 // Before a number is typed, the sign waits for it.
                 entry = "-0"
+                isOperand = false
             } else {
                 value = -value
+                isOperand = pending != nil
             }
         case .percent:
-            // Of the left side when there is one, as on a desk calculator:
-            // 200 + 10 % is 200 + 20.
-            let base = pending != nil ? (accumulator ?? 0) : 1
-            value = current / 100 * base
+            // Added or taken away, it's of the left side, as on a desk
+            // calculator: 200 + 10 % is 200 + 20, but 200 × 10 % is 20.
+            var result = current / 100
+            if let accumulator, pending == .add || pending == .subtract { result *= accumulator }
+            value = checked(result)
+            isOperand = pending != nil
             entry = nil
         }
     }
@@ -168,6 +182,7 @@ public struct Calculator: Equatable, Sendable {
         accumulator = nil
         pending = nil
         entry = nil
+        isOperand = false
     }
 
     private mutating func compute(_ left: Double, _ operation: Operation, _ right: Double) -> Double {
@@ -183,6 +198,11 @@ public struct Calculator: Equatable, Sendable {
             }
             result = left / right
         }
+        return checked(result)
+    }
+
+    /// A result, or an error if it's more than the display holds.
+    private mutating func checked(_ result: Double) -> Double {
         guard result.isFinite, abs(result) < 1e15 else {
             isError = true
             return 0
@@ -194,40 +214,44 @@ public struct Calculator: Equatable, Sendable {
 
     /// The value of an entry's digits.
     static func parse(_ text: String) -> Double {
-        var result = 0.0
-        var scale = 0.0
+        // Digits as a whole number, divided once, so that the value is the
+        // nearest to what was typed.
+        var digits = 0.0
+        var scale = 1.0
+        var isFraction = false
         var negative = false
         for character in text.utf8 {
             switch character {
             case UInt8(ascii: "-"):
                 negative = true
             case UInt8(ascii: "."):
-                scale = 1
+                isFraction = true
             case UInt8(ascii: "0")...UInt8(ascii: "9"):
-                let digit = Double(character - UInt8(ascii: "0"))
-                if scale == 0 {
-                    result = result * 10 + digit
-                } else {
-                    scale *= 10
-                    result += digit / scale
-                }
+                digits = digits * 10 + Double(character - UInt8(ascii: "0"))
+                if isFraction { scale *= 10 }
             default:
                 break
             }
         }
+        let result = digits / scale
         return negative ? -result : result
     }
 
-    /// A value as the display shows it: up to ten decimal places, without
-    /// trailing zeros, so that 0.1 + 0.2 shows 0.3.
+    /// A value as the display shows it: up to ten decimal places, and no
+    /// more digits than a `Double` is sure of, without trailing zeros, so
+    /// that 0.1 + 0.2 shows 0.3.
     static func format(_ value: Double) -> String {
-        let places = 10
+        let negative = value < 0
+        let magnitude = negative ? -value : value
+        var places = 10, limit = 1e5
+        while places > 0, magnitude >= limit {
+            places -= 1
+            limit *= 10
+        }
         var scale = 1.0
         for _ in 0..<places {
             scale *= 10
         }
-        let negative = value < 0
-        let magnitude = negative ? -value : value
         var whole = magnitude.rounded(.down)
         var fraction = ((magnitude - whole) * scale).rounded()
         if fraction >= scale {

@@ -14,6 +14,13 @@ public enum FileOperations {
         case nameTaken(String)
         /// A folder can't be copied or moved into itself.
         case intoItself(String)
+        /// An item can't take the place of the folder it's in.
+        case replacesItsFolder(String)
+        /// An item reached another disk but couldn't be deleted from its
+        /// own.
+        case originalStays(String)
+        /// An item isn't where it was.
+        case missing(String)
         /// The system has nothing that does this.
         case unsupported(String)
     }
@@ -61,26 +68,21 @@ public enum FileOperations {
     /// having no trash of its own, is in the app's container).
     ///
     /// - Returns: The change, for undoing.
+    /// - Throws: A `PartialChange` if some had been trashed.
     @discardableResult
     public static func moveToTrash(_ items: [URL]) throws -> FileChange {
         #if os(macOS)
-        var transfers: [Transfer] = []
-        for item in items {
+        // Undone as a move back: the system's trash has no records to read.
+        return .moved(try each(items, as: { .moved($0) }) { item in
             var trashed: NSURL?
             try FileManager.default.trashItem(at: item, resultingItemURL: &trashed)
-            if let trashed = trashed as URL? {
-                transfers.append(Transfer(source: item, destination: trashed))
-            }
-        }
-        // Undone as a move back: the system's trash has no records to read.
-        return .moved(transfers)
+            return (trashed as URL?).map { Transfer(source: item, destination: $0) }
+        })
         #else
         let trash = Trash.home()
-        var transfers: [Transfer] = []
-        for item in items {
-            transfers.append(Transfer(source: item, destination: try trash.trash(item)))
-        }
-        return .trashed(transfers, trash)
+        return .trashed(try each(items, as: { .trashed($0, trash) }) { item in
+            Transfer(source: item, destination: try trash.trash(item))
+        }, trash)
         #endif
     }
 
@@ -96,6 +98,9 @@ extension FileOperations.Failure: LocalizedError {
         switch self {
         case let .nameTaken(name): "There is already an item named “\(name)”."
         case let .intoItself(name): "“\(name)” can't be put inside itself."
+        case let .replacesItsFolder(name): "“\(name)” can't replace the folder it's in."
+        case let .originalStays(name): "“\(name)” was copied, but couldn't be deleted from where it was."
+        case let .missing(name): "“\(name)” isn't there any more."
         case let .unsupported(what): what
         }
     }

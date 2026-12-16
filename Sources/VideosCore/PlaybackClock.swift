@@ -14,9 +14,13 @@ public struct PlaybackClock: Equatable, Sendable {
     /// a live stream.
     public var duration: Double?
 
-    public init(position: Double, duration: Double?) {
+    /// Whether the video is still being opened, its length not known yet.
+    public var isLoading: Bool
+
+    public init(position: Double, duration: Double?, isLoading: Bool = false) {
         self.position = position
         self.duration = duration
+        self.isLoading = isLoading
     }
 
     /// Whether the video has a length a scrubber can span.
@@ -42,9 +46,9 @@ public struct PlaybackClock: Equatable, Sendable {
     }
 
     /// The time left, after a minus sign, as the bar's right label shows
-    /// it; "Live" for a stream with no end.
+    /// it; "Live" for a stream with no end, and dashes while it's opening.
     public var remainingText: String {
-        guard isSeekable, let duration else { return "Live" }
+        guard isSeekable, let duration else { return isLoading ? "-:--" : "Live" }
         return "-" + Self.text(duration - clampedPosition, longest: duration)
     }
 

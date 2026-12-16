@@ -62,6 +62,20 @@ func at(_ date: CivilDate, _ hour: Int, _ minute: Int = 0) -> DateTime {
 
 @Suite struct RecurrenceTests {
 
+    @Test func aWeeklyRuleGoesWithItsDay() {
+        let monday = day(2026, 11, 23), wednesday = day(2026, 11, 25)
+        for preset in [Recurrence.Preset.weekly, .biweekly] {
+            let moved = preset.recurrence(startingOn: monday)?.moved(from: monday, to: wednesday)
+            #expect(moved?.preset(startingOn: wednesday) == preset)
+            #expect(moved?.dates(from: wednesday, through: wednesday) == [wednesday])
+        }
+        // Days picked one by one stay.
+        let days = Recurrence(frequency: .weekly, weekdays: [.init(weekday: 1), .init(weekday: 3)])
+        #expect(days.moved(from: monday, to: wednesday) == days)
+        let weekdays = Recurrence.Preset.weekdays.recurrence(startingOn: monday)
+        #expect(weekdays?.moved(from: monday, to: wednesday) == weekdays)
+    }
+
     @Test func readsAndWritesRules() {
         let rule = Recurrence(rule: "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=10")
         #expect(rule?.frequency == .weekly)
@@ -192,6 +206,48 @@ func at(_ date: CivilDate, _ hour: Int, _ minute: Int = 0) -> DateTime {
         let due = Agenda.alerts([weekly], after: at(day(2026, 12, 7), 8, 59), upTo: at(day(2026, 12, 7), 9))
         #expect(due.map(\.start) == [at(day(2026, 12, 7), 9)])
     }
+
+    @Test func allDayAlertsComeAtNine() {
+        var holiday = Event(
+            title: "Holiday", calendarID: "home",
+            start: DateTime(date: day(2026, 12, 24)), end: DateTime(date: day(2026, 12, 25)), isAllDay: true
+        )
+        holiday.alert = CalendarText.allDayAlertChoices[0]
+        #expect(Agenda.alerts([holiday], after: at(day(2026, 12, 23), 23, 59), upTo: at(day(2026, 12, 24), 8, 59)).isEmpty)
+        #expect(Agenda.alerts([holiday], after: at(day(2026, 12, 24), 8, 59), upTo: at(day(2026, 12, 24), 9)).count == 1)
+        holiday.alert = CalendarText.allDayAlertChoices[1]
+        #expect(Agenda.alerts([holiday], after: at(day(2026, 12, 23), 8, 59), upTo: at(day(2026, 12, 23), 9)).count == 1)
+        #expect(CalendarText.alert(-540, isAllDay: true) == "On the day at 9:00")
+        #expect(CalendarText.alert(900, isAllDay: true) == "1 day before at 9:00")
+        #expect(CalendarText.alert(1440, changedToAllDay: true) == 900)
+        #expect(CalendarText.alert(15, changedToAllDay: true) == -540)
+        #expect(CalendarText.alert(-540, changedToAllDay: false) == 0)
+        #expect(CalendarText.alert(nil, changedToAllDay: true) == nil)
+    }
+
+    @Test func anAlertMoreThanAWeekAheadComes() {
+        var trip = Event(title: "Trip", calendarID: "home", start: at(day(2026, 12, 24), 9), end: at(day(2026, 12, 24), 10))
+        trip.alert = 14 * 1440
+        #expect(Agenda.alerts([trip], after: at(day(2026, 12, 10), 8, 59), upTo: at(day(2026, 12, 10), 9)).count == 1)
+    }
+
+    @Test func eventsAreFoundWithThoseToComeFirst() {
+        let now = at(day(2026, 12, 10), 12)
+        func event(_ title: String, _ date: CivilDate, location: String = "") -> Event {
+            var event = Event(title: title, calendarID: "home", start: at(date, 9), end: at(date, 10))
+            event.location = location
+            return event
+        }
+        var weekly = event("Dentist review", day(2026, 12, 2))
+        weekly.recurrence = Recurrence(frequency: .weekly, weekdays: [.init(weekday: 3)])
+        let events = [
+            event("Dentist", day(2026, 1, 5)), event("Lunch", day(2026, 12, 12), location: "By the DENTIST"),
+            event("Dentist", day(2026, 11, 5)), weekly, event("Other", day(2026, 12, 11)),
+        ]
+        let found = Agenda.search(events, for: " dentist ", now: now)
+        #expect(found.map(\.start.date) == [day(2026, 12, 12), day(2026, 12, 16), day(2026, 11, 5), day(2026, 1, 5)])
+        #expect(Agenda.search(events, for: " ", now: now).isEmpty)
+    }
 }
 
 @Suite struct ICalendarTests {
@@ -273,6 +329,55 @@ func at(_ date: CivilDate, _ hour: Int, _ minute: Int = 0) -> DateTime {
         let moved = events[3]
         #expect(moved.id == "standup@example.com-20261207")
         #expect(moved.start == at(day(2026, 12, 7), 10))
+    }
+
+    private func events(_ lines: String...) -> [Event] {
+        let text = (["BEGIN:VCALENDAR"] + lines + ["END:VCALENDAR"]).joined(separator: "\r\n")
+        return ICalendar.parse(text, calendarID: "work", toLocal: Self.toLocal)
+    }
+
+    @Test func theLastDayOfARuleIsTheOneHere() {
+        // 04:59 in UTC is 23:59 the day before, five hours behind.
+        let daily = events(
+            "BEGIN:VEVENT", "UID:a", "DTSTART:20261201T140000Z", "RRULE:FREQ=DAILY;UNTIL=20261211T045900Z", "END:VEVENT"
+        )
+        #expect(daily[0].recurrence?.until == day(2026, 12, 10))
+        // A last moment before the hour of the event leaves its day out.
+        let early = events(
+            "BEGIN:VEVENT", "UID:a", "DTSTART:20261201T140000Z", "RRULE:FREQ=DAILY;UNTIL=20261210T133000Z", "END:VEVENT"
+        )
+        #expect(early[0].recurrence?.until == day(2026, 12, 9))
+    }
+
+    @Test func exportingAndImportingAddsNoDays() {
+        var event = Event(title: "Daily", calendarID: "work", start: at(day(2026, 12, 1), 9), end: at(day(2026, 12, 1), 10))
+        event.recurrence = Recurrence(frequency: .daily, until: day(2026, 12, 10))
+        for _ in 0..<3 {
+            let text = ICalendar.write([event], stamp: at(day(2026, 12, 1), 9)) { $0.adding(minutes: 300) }
+            event = ICalendar.parse(text, calendarID: "work", toLocal: Self.toLocal)[0]
+        }
+        #expect(event.recurrence?.until == day(2026, 12, 10))
+    }
+
+    @Test func cancelledEventsAreLeftOut() {
+        let read = events(
+            "BEGIN:VEVENT", "UID:a", "DTSTART:20261201T140000Z", "RRULE:FREQ=DAILY", "END:VEVENT",
+            "BEGIN:VEVENT", "UID:a", "RECURRENCE-ID:20261203T140000Z", "DTSTART:20261203T140000Z", "STATUS:CANCELLED", "END:VEVENT",
+            "BEGIN:VEVENT", "UID:b", "DTSTART:20261205T140000Z", "STATUS:CANCELLED", "END:VEVENT"
+        )
+        #expect(read.map(\.id) == ["a"])
+        #expect(read[0].exceptions == [day(2026, 12, 3)])
+    }
+
+    @Test func alertsOnTheDayAreReadAndWritten() {
+        var holiday = Event(
+            title: "Holiday", calendarID: "work",
+            start: DateTime(date: day(2026, 12, 24)), end: DateTime(date: day(2026, 12, 25)), isAllDay: true
+        )
+        holiday.alert = -540
+        let text = ICalendar.write([holiday], stamp: at(day(2026, 12, 1), 9)) { $0.adding(minutes: 300) }
+        #expect(text.contains("\r\nTRIGGER:PT540M\r\n"))
+        #expect(ICalendar.parse(text, calendarID: "work", toLocal: Self.toLocal)[0].alert == -540)
     }
 
     @Test func readsDurations() {

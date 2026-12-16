@@ -139,7 +139,8 @@ final class SettingsModel {
             do {
                 try await client.set(key, to: value)
             } catch {
-                appearance = old
+                // Only this one: others may have changed since.
+                appearance.restore(key, from: old)
                 problem = "The setting couldn't be changed: \(error)"
             }
         }

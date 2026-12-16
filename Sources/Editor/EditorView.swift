@@ -11,6 +11,27 @@ import FilesCore
 import Foundation
 import TextCore
 
+/// How documents are shown, kept between runs.
+struct EditorSettings: Codable, Equatable {
+
+    var wrapsLines = true
+
+    var fontSize = 15.0
+
+    static let fontSizes = 9.0...40.0
+
+    /// The settings last kept, with a size that can be read.
+    static func kept() -> EditorSettings {
+        var settings = KeptFile.settings(EditorSettings.self, of: "text-editor") ?? EditorSettings()
+        settings.changeSize(by: 0)
+        return settings
+    }
+
+    mutating func changeSize(by points: Double) {
+        fontSize = min(max(fontSize + points, Self.fontSizes.lowerBound), Self.fontSizes.upperBound)
+    }
+}
+
 /// A document's text, with what's done to it in a menu. Leaving the
 /// screen saves the document, as apps on a phone do.
 struct EditorView: View {
@@ -30,9 +51,7 @@ struct EditorView: View {
 
     @State private var isReverting = false
 
-    @State private var wrapsLines = true
-
-    @State private var fontSize = 15.0
+    @State private var settings = EditorSettings.kept()
 
     var body: some View {
         editor
@@ -60,49 +79,114 @@ struct EditorView: View {
                 }
             }
             .confirmationDialog("Discard the changes to “\(document.name)”?", isPresented: $isReverting, titleVisibility: .visible) {
-                Button("Discard Changes", role: .destructive) { document.revert() }
+                Button("Discard Changes", role: .destructive) { document.discardChanges() }
                 Button("Cancel", role: .cancel) { }
             } message: {
-                Text("The document goes back to how it was last saved.")
+                Text("The document goes back to how it was when you opened it or last saved it yourself.")
+            }
+            .confirmationDialog("“\(document.name)” was changed by another app.", isPresented: $document.asksWhichToKeep, titleVisibility: .visible) {
+                Button("Keep Mine", role: .destructive) { document.saveMine() }
+                Button("Reload the File") { document.reload() }
+                Button("Cancel", role: .cancel) { }
+            } message: {
+                Text("Keeping yours replaces the other app's changes. Reloading replaces yours, which Undo brings back.")
             }
             .alert("Couldn't Save", isPresented: failureIsShown) {
                 Button("OK") { document.failure = nil }
             } message: {
                 Text(document.failure ?? "")
             }
-            .onDisappear {
-                if document.isModified { document.save() }
-            }
+            .onChange(of: settings) { _, new in KeptFile.keep(new, of: "text-editor") }
+            .background { keys }
+            .onDisappear { document.leave() }
     }
 
     private var failureIsShown: Binding<Bool> {
         Binding(get: { document.failure != nil }, set: { if !$0 { document.failure = nil } })
     }
 
-    @ViewBuilder
     private var editor: some View {
-        if wrapsLines {
-            TextEditor(text: $document.text)
-                .font(.system(size: CGFloat(fontSize)).monospaced())
-                .autocorrectionDisabled()
+        VStack(spacing: 0) {
+            if document.file.isDamaged {
+                Text("Parts of this file aren't text, and show as “\u{FFFD}”. Saving loses them, so it's only saved when you choose Save.")
+                    .font(.footnote)
+                    .foregroundStyle(Color.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(Metrics.screenPadding)
+            }
+            scrolled
+        }
+    }
+
+    private var textView: some View {
+        TextEditor(text: $document.text)
+            .font(.system(size: CGFloat(settings.fontSize)).monospaced())
+            .autocorrectionDisabled()
+    }
+
+    #if Native
+    /// What's scrolled to as text is written at the end.
+    private static let end = "end"
+
+    /// Cacao's text view is as tall as its text, and leaves scrolling to
+    /// what it's in.
+    private var scrolled: some View {
+        GeometryReader { geometry in
+            ScrollViewReader { proxy in
+                ScrollView(settings.wrapsLines ? .vertical : [.horizontal, .vertical]) {
+                    VStack(spacing: 0) {
+                        textView
+                            .frame(width: settings.wrapsLines ? geometry.size.width : 2000)
+                            .frame(minHeight: geometry.size.height, alignment: .top)
+                        Color.clear
+                            .frame(height: 0)
+                            .id(Self.end)
+                    }
+                }
+                .onChange(of: document.text) { old, new in
+                    if new.utf8.count > old.utf8.count, new.hasPrefix(old) { proxy.scrollTo(Self.end, anchor: .bottomLeading) }
+                }
+            }
+        }
+    }
+    #else
+    @ViewBuilder
+    private var scrolled: some View {
+        if settings.wrapsLines {
+            textView
         } else {
             // Lines as long as they are, scrolled sideways.
             ScrollView(.horizontal) {
-                TextEditor(text: $document.text)
-                    .font(.system(size: CGFloat(fontSize)).monospaced())
-                    .autocorrectionDisabled()
-                    .frame(width: 2000)
+                textView.frame(width: 2000)
             }
         }
+    }
+    #endif
+
+    /// The keys that do what the menu does. The text takes those for
+    /// undoing itself while it's written in.
+    private var keys: some View {
+        let isEnabled = sheet == nil && !isReverting && !document.asksWhichToKeep && document.failure == nil
+        return ZStack {
+            Color.clear.onShortcut("s", isEnabled: isEnabled) { document.save() }
+            Color.clear.onShortcut("s", modifiers: [.command, .shift], isEnabled: isEnabled) { sheet = .saveAs }
+            Color.clear.onShortcut("f", isEnabled: isEnabled) { sheet = .find }
+            Color.clear.onShortcut("z", isEnabled: isEnabled && document.history.canUndo) { document.undo() }
+            Color.clear.onShortcut("z", modifiers: [.command, .shift], isEnabled: isEnabled && document.history.canRedo) { document.redo() }
+            Color.clear.onShortcut("=", isEnabled: isEnabled) { settings.changeSize(by: 2) }
+            Color.clear.onShortcut("=", modifiers: [.command, .shift], isEnabled: isEnabled) { settings.changeSize(by: 2) }
+            Color.clear.onShortcut("-", isEnabled: isEnabled) { settings.changeSize(by: -2) }
+        }
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder
     private var menu: some View {
         Button("Save") { document.save() }
-            .disabled(!document.isModified)
+            .disabled(!document.isModified && !document.canDiscard)
         Button("Save As…") { sheet = .saveAs }
         Button("Discard Changes…", role: .destructive) { isReverting = true }
-            .disabled(!document.isModified)
+            .disabled(!document.canDiscard)
         Divider()
         Button("Undo") { document.undo() }
             .disabled(!document.history.canUndo)
@@ -110,9 +194,9 @@ struct EditorView: View {
             .disabled(!document.history.canRedo)
         Button("Find and Replace…") { sheet = .find }
         Divider()
-        Toggle("Wrap Lines", isOn: $wrapsLines)
-        Button("Larger Text") { fontSize = min(40, fontSize + 2) }
-        Button("Smaller Text") { fontSize = max(9, fontSize - 2) }
+        Toggle("Wrap Lines", isOn: $settings.wrapsLines)
+        Button("Larger Text") { settings.changeSize(by: 2) }
+        Button("Smaller Text") { settings.changeSize(by: -2) }
         Divider()
         Button("Document Details") { sheet = .details }
     }
@@ -126,6 +210,8 @@ struct FindView: View {
     let done: () -> Void
 
     @State private var pattern = ""
+
+    @FocusState private var isFinding: Bool
 
     @State private var replacement = ""
 
@@ -148,6 +234,8 @@ struct FindView: View {
                 Section {
                     TextField("Find", text: $pattern)
                         .autocorrectionDisabled()
+                        .focused($isFinding)
+                        .onAppear { isFinding = true }
                     TextField("Replace With", text: $replacement)
                         .autocorrectionDisabled()
                     Toggle("Match Case", isOn: $isCaseSensitive)
@@ -164,21 +252,21 @@ struct FindView: View {
                     }
                     Section(total > matches.count ? "First \(matches.count) Matches" : "Matches") {
                         ForEach(Array(matches.enumerated()), id: \.offset) { _, match in
-                            Button {
-                                document.replace(match, of: search, with: replacement)
-                                report = nil
-                            } label: {
+                            HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(match.lineText.trimmingCharacters(in: .whitespaces))
                                         .font(.footnote.monospaced())
                                         .lineLimit(2)
-                                        .foregroundStyle(Color.primary)
-                                    Text("Line \(match.line), column \(match.column) · tap to replace")
+                                    Text("Line \(match.line), column \(match.column)")
                                         .font(.caption2)
                                         .foregroundStyle(Color.secondary)
                                 }
+                                Spacer(minLength: 0)
+                                Button("Replace") {
+                                    document.replace(match, of: search, with: replacement)
+                                    report = nil
+                                }
                             }
-                            .plainButton()
                         }
                     }
                 }

@@ -166,7 +166,9 @@ struct Thumbnail: View {
     var body: some View {
         ZStack {
             Color.secondary.opacity(0.15)
-            switch store.image(at: url) {
+            switch store.thumbnail(at: url) {
+            case nil:
+                EmptyView()
             case let .success(loaded):
                 loaded.image
                     .resizable()

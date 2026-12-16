@@ -54,8 +54,8 @@ struct EventEditor: View {
                     }
                     Picker("Alert", selection: $event.alert) {
                         Text(CalendarText.alert(nil)).tag(Int?.none)
-                        ForEach(CalendarText.alertChoices, id: \.self) { minutes in
-                            Text(CalendarText.alert(minutes)).tag(Int?.some(minutes))
+                        ForEach(alertChoices, id: \.self) { minutes in
+                            Text(CalendarText.alert(minutes, isAllDay: event.isAllDay)).tag(Int?.some(minutes))
                         }
                     }
                 } footer: {
@@ -81,6 +81,14 @@ struct EventEditor: View {
                 }
             }
         }
+    }
+
+    /// The alerts to pick from, with the event's own if it's another, as
+    /// one imported may be.
+    private var alertChoices: [Int] {
+        let choices = event.isAllDay ? CalendarText.allDayAlertChoices : CalendarText.alertChoices
+        guard let alert = event.alert, !choices.contains(alert) else { return choices }
+        return (choices + [alert]).sorted()
     }
 
     // MARK: Repeating
@@ -136,6 +144,7 @@ struct EventEditor: View {
             get: { event.isAllDay },
             set: { isAllDay in
                 event.isAllDay = isAllDay
+                event.alert = CalendarText.alert(event.alert, changedToAllDay: isAllDay)
                 if isAllDay {
                     // Midnight to the midnight after the last day.
                     let last = max(event.start.date, event.end.minute == 0 && event.end.date > event.start.date ? event.end.date.adding(days: -1) : event.end.date)
@@ -156,6 +165,7 @@ struct EventEditor: View {
                 // Moving the start keeps the length.
                 let length = event.duration
                 let time = CalendarStore.dateTime(date)
+                event.recurrence = event.recurrence?.moved(from: event.start.date, to: time.date)
                 event.start = event.isAllDay ? DateTime(date: time.date) : time
                 event.end = event.start.adding(minutes: length)
             }

@@ -1,6 +1,6 @@
-# Builds the native apps, Calculator, Files, Software, Settings and Font Book, as
-# programs on Cacao for a system image (Buildroot and the like), and installs each
-# as an AppRuntime app bundle of format version 1:
+# Builds the native apps, Calculator, Files, Software, Settings, Font Book and
+# System Monitor, as programs on Cacao for a system image (Buildroot and the
+# like), and installs each as an AppRuntime app bundle of format version 1:
 #
 #   <prefix>/lib/linux-app/<id>.app/{manifest.json, run.sh, bin/<arch>/<program>}
 #
@@ -27,6 +27,7 @@ option(COREAPPS_BUILD_FILES "Build Files" ON)
 option(COREAPPS_BUILD_SOFTWARE "Build Software" ON)
 option(COREAPPS_BUILD_SETTINGS "Build Settings" ON)
 option(COREAPPS_BUILD_FONT_BOOK "Build Font Book" ON)
+option(COREAPPS_BUILD_SYSTEM_MONITOR "Build System Monitor" ON)
 option(COREAPPS_BUILD_BROWSER "Build Browser, whose pages are WPE WebKit's" ON)
 option(COREAPPS_BUILD_SCREENSHOT "Build Screenshot, which runs the shell's CacaoScreenshot" ON)
 set(COREAPPS_VERSION "0.1" CACHE STRING "The apps' version, in their manifests")
@@ -73,8 +74,9 @@ if(COREAPPS_BUILD_CALCULATOR)
 endif()
 
 # The file manager's model, whose trash Font Book moves fonts to, and which
-# knows the installed apps for Settings.
-if(COREAPPS_BUILD_FILES OR COREAPPS_BUILD_FONT_BOOK OR COREAPPS_BUILD_SETTINGS OR COREAPPS_BUILD_SCREENSHOT)
+# knows the installed apps for Settings. System Monitor writes sizes as it does.
+if(COREAPPS_BUILD_FILES OR COREAPPS_BUILD_FONT_BOOK OR COREAPPS_BUILD_SETTINGS
+    OR COREAPPS_BUILD_SCREENSHOT OR COREAPPS_BUILD_SYSTEM_MONITOR)
   coreapps_add_module(FilesCore)
 endif()
 
@@ -259,4 +261,26 @@ if(COREAPPS_BUILD_FONT_BOOK)
     MIMETYPES
       font/sfnt font/ttf font/otf font/collection font/woff font/woff2
       application/x-font-ttf application/x-font-otf application/vnd.ms-opentype)
+endif()
+
+if(COREAPPS_BUILD_SYSTEM_MONITOR)
+  coreapps_add_module(SystemMonitorCore)
+  target_link_libraries(SystemMonitorCore PUBLIC FilesCore)
+
+  coreapps_add_module(SystemMonitor)
+  # System Monitor's views and model belong to the main actor, as SwiftPM
+  # builds them.
+  target_compile_options(SystemMonitor PRIVATE
+    "$<$<COMPILE_LANGUAGE:Swift>:SHELL:-default-isolation MainActor>")
+  target_link_libraries(SystemMonitor PUBLIC AppUI CoreAppsUI FilesCore SystemMonitorCore)
+
+  coreapps_add_app(
+    ID org.pureswift.systemmonitor
+    NAME "System Monitor"
+    DESCRIPTION "See how busy the computer is, and end programs"
+    ICON utilities-system-monitor
+    EXECUTABLE system-monitor
+    MODULE SystemMonitor
+    SOURCE Sources/SystemMonitorNative/main.swift
+    CATEGORIES System Monitor)
 endif()

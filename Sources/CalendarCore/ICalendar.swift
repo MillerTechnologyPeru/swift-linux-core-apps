@@ -30,10 +30,11 @@ public enum ICalendar {
     ///
     /// A changed occurrence of a repeating event (one with a
     /// `RECURRENCE-ID`) becomes an event of its own, and its day an
-    /// exception to the repeating one.
+    /// exception to the repeating one. A cancelled one is only that, and a
+    /// cancelled event is left out.
     public static func parse(_ text: String, calendarID: String, toLocal: (ICalendarTime) -> DateTime) -> [Event] {
         var events: [Event] = []
-        var overrides: [(uid: String, day: CivilDate, event: Event)] = []
+        var overrides: [(uid: String, day: CivilDate, event: Event?)] = []
         var properties: [Property]?
         var depth = 0
         for line in unfold(text) {
@@ -47,9 +48,10 @@ public enum ICalendar {
             if property.name == "END" {
                 if value == "VEVENT", depth == 0, let eventProperties = properties {
                     if let (event, recurrenceDay) = makeEvent(eventProperties, calendarID: calendarID, toLocal: toLocal) {
+                        let isCancelled = eventProperties.contains { $0.name == "STATUS" && $0.value.uppercased() == "CANCELLED" }
                         if let recurrenceDay {
-                            overrides.append((event.id, recurrenceDay, event))
-                        } else {
+                            overrides.append((event.id, recurrenceDay, isCancelled ? nil : event))
+                        } else if !isCancelled {
                             events.append(event)
                         }
                     }
@@ -63,10 +65,10 @@ public enum ICalendar {
             properties?.append(property)
         }
         for override in overrides {
-            var event = override.event
             if let index = events.firstIndex(where: { $0.id == override.uid }) {
                 events[index].exceptions.insert(override.day)
             }
+            guard var event = override.event else { continue }
             event.id = "\(override.uid)-\(override.day.compact)"
             events.append(event)
         }
@@ -86,16 +88,16 @@ public enum ICalendar {
         var rule: String?
         var exceptions: Set<CivilDate> = []
         var recurrenceDay: CivilDate?
-        var alert: Int?
+        var triggers: [Int] = []
         var inAlarm = false
         for property in properties {
             if property.name == "BEGIN", property.value.uppercased() == "VALARM" { inAlarm = true; continue }
             if property.name == "END", property.value.uppercased() == "VALARM" { inAlarm = false; continue }
             if inAlarm {
-                // The first alarm before the start; one at a fixed time is left out.
-                if property.name == "TRIGGER", alert == nil, property.parameter("VALUE")?.uppercased() != "DATE-TIME",
-                   let minutes = parseDuration(property.value), minutes <= 0 {
-                    alert = -minutes
+                // One at a fixed time is left out.
+                if property.name == "TRIGGER", property.parameter("VALUE")?.uppercased() != "DATE-TIME",
+                   let minutes = parseDuration(property.value) {
+                    triggers.append(minutes)
                 }
                 continue
             }
@@ -147,9 +149,24 @@ public enum ICalendar {
         event.location = location
         event.notes = notes
         event.recurrence = rule.flatMap(Recurrence.init(rule:))
+        if !isAllDay, let last = rule.flatMap(lastMoment) {
+            // The last moment in UTC may be on another day here, or before
+            // the hour the event starts at on its day.
+            let local = toLocal(.utc(last))
+            event.recurrence?.until = local.minute < localStart.minute ? local.date.adding(days: -1) : local.date
+        }
         event.exceptions = exceptions
-        event.alert = alert
+        // The first alarm before the start, or on the day if it's all day.
+        event.alert = triggers.first { $0 <= 0 || (isAllDay && $0 < 1440) }.map { -$0 }
         return (event, recurrenceDay)
+    }
+
+    /// The moment a rule's `UNTIL` gives in UTC, if it gives one.
+    private static func lastMoment(of rule: String) -> DateTime? {
+        for part in rule.uppercased().split(separator: ";") where part.hasPrefix("UNTIL=") && part.hasSuffix("Z") {
+            return DateTime(String(part.dropFirst(6)))
+        }
+        return nil
     }
 
     private static func time(_ property: Property) -> ICalendarTime? {
@@ -235,7 +252,7 @@ public enum ICalendar {
             if let alert = event.alert {
                 lines += [
                     "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + escape(event.title),
-                    "TRIGGER:" + (alert == 0 ? "PT0M" : "-PT\(alert)M"), "END:VALARM",
+                    "TRIGGER:" + (alert > 0 ? "-PT\(alert)M" : "PT\(-alert)M"), "END:VALARM",
                 ]
             }
             lines.append("END:VEVENT")

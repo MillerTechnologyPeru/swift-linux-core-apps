@@ -18,7 +18,7 @@ struct ScrubberBar: View {
     let player: MediaPlayer
 
     var body: some View {
-        let clock = PlaybackClock(position: player.currentTime, duration: player.duration)
+        let clock = PlaybackClock(position: player.currentTime, duration: player.duration, isLoading: player.status != .ready)
         VStack(spacing: 2) {
             Slider(value: position(clock), in: clock.range)
                 .disabled(!clock.isSeekable)
@@ -144,3 +144,43 @@ struct PlayerStatus: View {
         }
     }
 }
+
+#if Native || Apple
+
+extension View {
+
+    /// The keys a video is played with: space or K plays and pauses, the
+    /// arrows skip and change the volume, M mutes, and F shows it full
+    /// screen and back.
+    func playerKeys(_ player: MediaPlayer, isFullScreen: Binding<Bool>) -> some View {
+        func skip(_ seconds: Double) {
+            let clock = PlaybackClock(position: player.currentTime, duration: player.duration)
+            guard clock.isSeekable else { return }
+            player.currentTime = clock.skipped(by: seconds)
+        }
+        func change(_ body: (VolumeLevel) -> VolumeLevel) {
+            let level = body(VolumeLevel(volume: player.volume, isMuted: player.isMuted))
+            player.volume = level.volume
+            player.isMuted = level.isMuted
+        }
+        func playOrPause() {
+            if player.isPlaying { player.pause() } else { player.play() }
+        }
+        return background {
+            ZStack {
+                Color.clear.onShortcut(.space, modifiers: [], perform: playOrPause)
+                Color.clear.onShortcut("k", modifiers: [], perform: playOrPause)
+                Color.clear.onShortcut(.leftArrow, modifiers: []) { skip(-skipInterval) }
+                Color.clear.onShortcut(.rightArrow, modifiers: []) { skip(skipInterval) }
+                Color.clear.onShortcut(.upArrow, modifiers: []) { change { $0.stepped(by: 0.1) } }
+                Color.clear.onShortcut(.downArrow, modifiers: []) { change { $0.stepped(by: -0.1) } }
+                Color.clear.onShortcut("m", modifiers: []) { change { $0.toggled() } }
+                Color.clear.onShortcut("f", modifiers: []) { isFullScreen.wrappedValue.toggle() }
+                Color.clear.onShortcut(.escape, modifiers: [], isEnabled: isFullScreen.wrappedValue) { isFullScreen.wrappedValue = false }
+            }
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+#endif

@@ -101,6 +101,20 @@ private let bluetoothObjects = managedObjects([
     #expect(BluetoothClient.objects(.string("no")).isEmpty)
 }
 
+@Test func readsHowWornABatteryIs() {
+    let battery: [String: DBusMessageArgument] = [
+        "Type": .uint32(2), "PowerSupply": .boolean(true), "Capacity": .double(87.4), "ChargeCycles": .int32(212),
+    ]
+    #expect(PowerClient.health(of: battery) == BatteryHealth(capacity: 87.4, cycles: 212))
+    // UPower says -1 when the battery doesn't count, and 0 when it doesn't
+    // say what it holds.
+    #expect(PowerClient.health(of: battery.merging(["ChargeCycles": .int32(-1)]) { $1 })?.cycles == nil)
+    #expect(PowerClient.health(of: battery.merging(["Capacity": .double(0)]) { $1 }) == nil)
+    // A mouse's battery isn't the computer's.
+    #expect(PowerClient.health(of: battery.merging(["PowerSupply": .boolean(false)]) { $1 }) == nil)
+    #expect(PowerClient.limit(of: battery, at: "/b") == nil)
+}
+
 @Test func readsPowerFromItsServices() {
     func profile(_ name: String) -> DBusMessageArgument {
         .dictionary(variants([("Profile", .string(name)), ("Driver", .string("placeholder"))]))

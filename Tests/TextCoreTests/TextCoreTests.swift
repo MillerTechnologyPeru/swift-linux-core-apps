@@ -83,6 +83,24 @@ private func ascii(_ text: String) -> [UInt8] { Array(text.utf8) }
         }
     }
 
+    @Test func textPastedWithOtherLineEndingsGetsTheFiles() throws {
+        var file = try TextFile(bytes: ascii("one\r\ntwo\r\n"))
+        file.text += "three\r\nfour\rfive\n"
+        #expect(file.bytes == ascii("one\r\ntwo\r\nthree\r\nfour\r\nfive\r\n"))
+        let unix = TextFile(text: "one\r\ntwo\n")
+        #expect(unix.bytes == ascii("one\ntwo\n"))
+    }
+
+    @Test func utf16ThatIsntWholeIsDamaged() throws {
+        let whole = try TextFile(bytes: [0xFF, 0xFE, 0x3C, 0xD8, 0xB5, 0xDF])
+        #expect(whole.text == "🎵")
+        #expect(!whole.isDamaged)
+        // A byte left over, and half of a pair.
+        #expect(try TextFile(bytes: [0xFF, 0xFE, 0x68, 0x00, 0x69]).isDamaged)
+        #expect(try TextFile(bytes: [0xFF, 0xFE, 0x3C, 0xD8, 0x68, 0x00]).isDamaged)
+        #expect(try !TextFile(bytes: ascii("plain")).isDamaged)
+    }
+
     @Test func nonASCIITextRoundTrips() throws {
         let text = "naïve — 日本語 🎵\n"
         let file = try TextFile(bytes: ascii(text))
@@ -279,5 +297,21 @@ private func ascii(_ text: String) -> [UInt8] { Array(text.utf8) }
         #expect(DocumentName.problem(with: "a/b") != nil)
         #expect(DocumentName.problem(with: "..") != nil)
         #expect(DocumentName.problem(with: String(repeating: "a", count: 256)) != nil)
+    }
+}
+
+@Suite struct TextStartTests {
+
+    @Test func textIsKnownByHowItStarts() {
+        #expect(TextFile.looksLikeText(Array("all: build\n".utf8)))
+        #expect(TextFile.looksLikeText([]))
+        // A letter of two bytes with the second left out.
+        #expect(TextFile.looksLikeText(Array("caf\u{E9}".utf8.dropLast())))
+        #expect(TextFile.looksLikeText([0xFF, 0xFE, 0x61, 0x00]))
+    }
+
+    @Test func programsAndPicturesAreNot() {
+        #expect(!TextFile.looksLikeText([0x7F, 0x45, 0x4C, 0x46, 2, 1, 1, 0]))
+        #expect(!TextFile.looksLikeText([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
     }
 }

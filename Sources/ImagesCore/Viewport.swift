@@ -30,7 +30,8 @@ public struct Viewport: Equatable, Sendable {
     /// Clockwise quarter turns, 0 to 3.
     public private(set) var quarterTurns = 0
 
-    /// The most an image is zoomed, as a multiple of fitting.
+    /// The most an image is zoomed, as a multiple of fitting, unless its
+    /// own size is more.
     public static let maximumZoom = 16.0
 
     public init(imageWidth: Double, imageHeight: Double, viewWidth: Double = 0, viewHeight: Double = 0) {
@@ -74,6 +75,12 @@ public struct Viewport: Equatable, Sendable {
         1 / fitScale
     }
 
+    /// The zooms an image has: from fitting the view, or its own size if
+    /// that's smaller, up to the most.
+    public var zooms: ClosedRange<Double> {
+        min(1, actualSizeZoom)...max(Self.maximumZoom, actualSizeZoom)
+    }
+
     /// The zoom as a percentage of the image's own size.
     public var percentage: Int {
         Int((fitScale * zoom * 100).rounded())
@@ -100,7 +107,7 @@ public struct Viewport: Equatable, Sendable {
     /// - Parameters:
     ///   - x: The point, from the view's centre.
     public mutating func setZoom(_ newZoom: Double, aroundX x: Double = 0, y: Double = 0) {
-        let target = min(max(newZoom, 1), Self.maximumZoom)
+        let target = min(max(newZoom, zooms.lowerBound), zooms.upperBound)
         guard zoom > 0 else { return }
         let ratio = target / zoom
         // The point's distance from the image's centre grows with the zoom.
@@ -132,7 +139,7 @@ public struct Viewport: Equatable, Sendable {
     /// A double tap: zooms in on the point, or back out if zoomed. It
     /// zooms to the image's own size, or to double if that isn't larger.
     public mutating func toggleZoom(atX x: Double = 0, y: Double = 0) {
-        if zoom > 1 {
+        if zoom != 1 {
             fit()
         } else {
             setZoom(max(2, min(actualSizeZoom, Self.maximumZoom)), aroundX: x, y: y)

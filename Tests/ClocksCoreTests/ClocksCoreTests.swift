@@ -277,3 +277,72 @@ import Testing
         #expect(Array(wav[24..<28]) == [0xE8, 0x03, 0, 0])
     }
 }
+
+@Suite struct AlarmQueueTests {
+
+    private let seven = Alarm(id: "a", hour: 7, minute: 0)
+
+    private let alsoSeven = Alarm(id: "b", hour: 7, minute: 0, days: .everyDay)
+
+    private func monday(_ hour: Int, _ minute: Int, _ second: Double = 0) -> LocalTime {
+        LocalTime(weekday: 1, hour: hour, minute: minute, second: second)
+    }
+
+    @Test func alarmsForTheSameTimeRingInTurn() {
+        var queue = AlarmQueue()
+        let due = queue.check([seven, alsoSeven], after: monday(6, 59, 59.9), until: monday(7, 0), at: 10, elapsed: 0.1)
+        #expect(due == [seven, alsoSeven])
+        #expect(queue.next() == seven)
+        #expect(queue.next() == alsoSeven)
+        #expect(queue.next() == nil)
+    }
+
+    @Test func eachAlarmHasItsOwnSnooze() {
+        var queue = AlarmQueue()
+        queue.snooze(seven, until: 100)
+        queue.snooze(alsoSeven, until: 200)
+        queue.check([], after: monday(7, 0), until: monday(7, 2), at: 100, elapsed: 0.25)
+        #expect(queue.waiting == [seven])
+        queue.check([], after: monday(7, 2), until: monday(7, 4), at: 200, elapsed: 0.25)
+        #expect(queue.waiting == [seven, alsoSeven])
+        // Over, it doesn't come again.
+        _ = queue.next()
+        queue.check([], after: monday(7, 4), until: monday(7, 5), at: 300, elapsed: 0.25)
+        #expect(queue.waiting == [alsoSeven])
+    }
+
+    @Test func anAlarmSwitchedOffIsForgotten() {
+        var queue = AlarmQueue()
+        queue.snooze(seven, until: 100)
+        queue.check([alsoSeven], after: monday(6, 59), until: monday(7, 0), at: 50, elapsed: 60)
+        queue.cancel("a")
+        queue.cancel("b")
+        queue.check([], after: monday(7, 0), until: monday(7, 1), at: 100, elapsed: 60)
+        #expect(queue.waiting.isEmpty)
+    }
+
+    @Test func aClockSetBackPastMidnightRingsNothing() {
+        // From Monday just after midnight to Sunday just before it.
+        let sunday = LocalTime(weekday: 0, hour: 23, minute: 30)
+        #expect(!alsoSeven.goesOff(after: monday(0, 30), until: sunday, elapsed: 0.25))
+        // Six days asleep do pass.
+        #expect(alsoSeven.goesOff(after: monday(0, 30), until: sunday, elapsed: 6 * 86_400))
+        // As does a clock set ahead.
+        #expect(alsoSeven.goesOff(after: monday(6, 0), until: monday(9, 0), elapsed: 0.25))
+    }
+
+    @Test func theStopwatchAndTimerGoOnByAnotherClock() {
+        var stopwatch = Stopwatch()
+        stopwatch.start(at: 1000)
+        stopwatch.move(by: -990)
+        #expect(stopwatch.elapsed(at: 20) == 10)
+        var timer = CountdownTimer(duration: 60)
+        timer.start(at: 1000)
+        timer.move(by: -990)
+        #expect(timer.remaining(at: 20) == 50)
+        // Not running, they have no time to move.
+        timer.pause(at: 20)
+        timer.move(by: 500)
+        #expect(timer.remaining(at: 1000) == 50)
+    }
+}

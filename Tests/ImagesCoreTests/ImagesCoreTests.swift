@@ -159,6 +159,26 @@ import Testing
         #expect(viewport.zoom == 2)
     }
 
+    @Test func aSmallImageShowsAtItsOwnSize() {
+        var viewport = Viewport(imageWidth: 100, imageHeight: 100, viewWidth: 400, viewHeight: 400)
+        viewport.setZoom(viewport.actualSizeZoom)
+        #expect(viewport.percentage == 100)
+        #expect(viewport.isFitted)
+        viewport.pan(byX: 50, y: 50)
+        #expect(viewport.offsetX == 0)
+        // It's no smaller than that.
+        viewport.zoom(by: 0.5)
+        #expect(viewport.percentage == 100)
+        viewport.toggleZoom()
+        #expect(viewport.zoom == 1)
+    }
+
+    @Test func aVeryLargeImageShowsAtItsOwnSize() {
+        var viewport = Viewport(imageWidth: 20_000, imageHeight: 1000, viewWidth: 400, viewHeight: 800)
+        viewport.setZoom(viewport.actualSizeZoom)
+        #expect(viewport.percentage == 100)
+    }
+
     @Test func turningSwapsTheSidesAndFitsAgain() {
         var viewport = viewport
         viewport.setZoom(3)
@@ -190,6 +210,39 @@ import Testing
     @Test func aViewWithNoSizeYetDoesNotDivideByZero() {
         let viewport = Viewport(imageWidth: 100, imageHeight: 100)
         #expect(viewport.fitScale == 1)
+    }
+}
+
+@Suite struct RecentCacheTests {
+
+    @Test func whatWasUsedLongestAgoGoesFirst() {
+        var cache = RecentCache<String, Int>(limit: 100, minimumCount: 1)
+        cache.insert(1, for: "a", cost: 40)
+        cache.insert(2, for: "b", cost: 40)
+        #expect(cache.value(for: "a") == 1)
+        cache.insert(3, for: "c", cost: 40)
+        #expect(cache.value(for: "b") == nil)
+        #expect(cache.value(for: "a") == 1)
+        #expect(cache.cost == 80)
+    }
+
+    @Test func theLeastNumberStaysHoweverMuchItIs() {
+        var cache = RecentCache<Int, Int>(limit: 100, minimumCount: 3)
+        for key in 0..<5 { cache.insert(key, for: key, cost: 500) }
+        #expect(cache.count == 3)
+        #expect(cache.value(for: 4) == 4)
+        #expect(cache.value(for: 1) == nil)
+    }
+
+    @Test func aValuePutAgainCountsOnce() {
+        var cache = RecentCache<String, Int>(limit: 100, minimumCount: 1)
+        cache.insert(1, for: "a", cost: 60)
+        cache.insert(2, for: "a", cost: 70)
+        #expect(cache.cost == 70)
+        #expect(cache.value(for: "a") == 2)
+        cache.remove("a")
+        #expect(cache.cost == 0)
+        #expect(cache.count == 0)
     }
 }
 

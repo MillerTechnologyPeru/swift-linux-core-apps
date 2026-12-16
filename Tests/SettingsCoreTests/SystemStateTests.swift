@@ -232,3 +232,9 @@ import Testing
     #expect(!wrongType)
     #expect(appearance.screenOffDelay == 600)
 }
+
+@Test func describesABatterysWear() {
+    #expect(BatteryHealth(capacity: 87.4, cycles: 212)?.detail == "It holds 87% of what it did when it was new, after 212 charges.")
+    #expect(BatteryHealth(capacity: 104)?.detail == "It holds 100% of what it did when it was new.")
+    #expect(BatteryHealth(capacity: 0) == nil)
+}

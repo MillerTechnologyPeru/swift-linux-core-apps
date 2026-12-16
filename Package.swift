@@ -50,6 +50,7 @@ let package = Package(
         .executable(name: "settings", targets: ["SettingsNative"]),
         .executable(name: "font-book", targets: ["FontBookNative"]),
         .executable(name: "screenshot", targets: ["ScreenshotNative"]),
+        .executable(name: "system-monitor", targets: ["SystemMonitorNative"]),
         // Shared.
         .library(name: "AppUI", targets: ["AppUI"]),
         .library(name: "CoreAppsUI", targets: ["CoreAppsUI"]),
@@ -73,6 +74,7 @@ let package = Package(
         .library(name: "SettingsCore", targets: ["SettingsCore"]),
         .library(name: "FontBookCore", targets: ["FontBookCore"]),
         .library(name: "ScreenshotCore", targets: ["ScreenshotCore"]),
+        .library(name: "SystemMonitorCore", targets: ["SystemMonitorCore"]),
     ],
     traits: [
         .trait(
@@ -722,6 +724,35 @@ let package = Package(
         .testTarget(
             name: "ScreenshotCoreTests",
             dependencies: ["ScreenshotCore", "FilesCore"]
+        ),
+
+        // MARK: - System Monitor
+
+        // What the system monitor reads from Linux's `/proc` and `/sys`,
+        // and what it makes of it: how busy the computer is and each
+        // process, and ending one. It's a program, never a guest.
+        .target(
+            name: "SystemMonitorCore",
+            dependencies: ["FilesCore"]
+        ),
+        // The system monitor's views. Its views and model belong to the
+        // main actor, as SwiftUI's do.
+        .target(
+            name: "SystemMonitor",
+            dependencies: ["AppUI", "CoreAppsUI", "FilesCore", "SystemMonitorCore"],
+            swiftSettings: [
+                .defaultIsolation(MainActor.self, .when(traits: ["Native", "Apple"])),
+            ]
+        ),
+        .executableTarget(
+            name: "SystemMonitorNative",
+            dependencies: [
+                .target(name: "SystemMonitor", condition: .when(traits: ["Native", "Apple"])),
+            ]
+        ),
+        .testTarget(
+            name: "SystemMonitorCoreTests",
+            dependencies: ["SystemMonitorCore"]
         ),
     ]
 )

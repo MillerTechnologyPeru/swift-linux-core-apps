@@ -52,6 +52,7 @@ jobs:
           Scripts/ios-simulator-app.sh software Software
           Scripts/ios-simulator-app.sh camera Camera
           Scripts/ios-simulator-app.sh settings Settings
+          Scripts/ios-simulator-app.sh system-monitor "System Monitor"
 
   # Linux on x86_64, with glibc: every flavor Linux has, and both programs
   # run far enough to draw a frame.
@@ -135,6 +136,7 @@ jobs:
           CACAO_SCREENSHOT=settings.png .build/debug/settings
           # A font file opened over the fonts installed.
           CACAO_SCREENSHOT=font-book.png .build/debug/font-book /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+          CACAO_SCREENSHOT=system-monitor.png .build/debug/system-monitor
       # Files and Settings as AppRuntime bundles (format version 1), the
       # programs themselves: they use the session and system buses and the
       # user's files, which a guest's sandbox doesn't allow.

@@ -108,7 +108,7 @@ struct DocumentList: View {
     var body: some View {
         let _ = changes
         let items = (try? DirectoryListing.load(folder)) ?? []
-        let shown = items.filter { $0.isFolder || $0.kind == .text }
+        let shown = items.filter { $0.isFolder || $0.kind == .text || isTextWithoutExtension($0) }
         return Group {
             if shown.isEmpty {
                 EmptyState("No Documents", message: "There are no text files in “\(folder.lastPathComponent)”.")
@@ -171,6 +171,15 @@ struct DocumentList: View {
 
     private var failureIsShown: Binding<Bool> {
         Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
+    }
+
+    /// Whether a file with no extension to go by, such as `README` or
+    /// `Makefile`, starts as text does.
+    private func isTextWithoutExtension(_ item: FileItem) -> Bool {
+        guard item.kind == .other, item.url.pathExtension.isEmpty, let file = try? FileHandle(forReadingFrom: item.url) else { return false }
+        defer { try? file.close() }
+        guard let start = try? file.read(upToCount: 1024) else { return item.size == 0 }
+        return TextFile.looksLikeText([UInt8](start))
     }
 
     private func detail(of item: FileItem) -> String? {

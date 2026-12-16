@@ -67,64 +67,124 @@ public struct UndoStack: Sendable {
         undone.removeAll()
     }
 
-    /// Takes back the newest change.
+    /// Takes back the newest change. If only some of it can be, that much
+    /// is, and the rest stays to be undone later; items that are gone are
+    /// forgotten, so that they don't stand in the way of older changes.
     public mutating func undo() throws {
-        guard let change = done.last else { return }
-        let inverse = try Self.revert(change)
-        done.removeLast()
-        undone.append(inverse)
+        guard let change = done.popLast() else { return }
+        let outcome = Self.revert(change)
+        if let left = outcome.left { done.append(left) }
+        if let reverted = outcome.reverted { undone.append(reverted) }
+        if let problem = outcome.problem { throw problem }
     }
 
-    /// Makes the change last taken back again.
+    /// Makes the change last taken back again, as far as it can be.
     public mutating func redo() throws {
-        guard let change = undone.last else { return }
-        let inverse = try Self.revert(change)
-        undone.removeLast()
-        done.append(inverse)
+        guard let change = undone.popLast() else { return }
+        let outcome = Self.revert(change)
+        if let left = outcome.left { undone.append(left) }
+        if let reverted = outcome.reverted { done.append(reverted) }
+        if let problem = outcome.problem { throw problem }
     }
 
-    /// Takes a change back.
+    /// What came of taking a change back.
+    private struct Outcome {
+        /// The change that puts things as they were before taking it back.
+        var reverted: FileChange?
+        /// The part of it still to take back.
+        var left: FileChange?
+        var problem: (any Error)?
+    }
+
+    /// Takes each item of a change back, going on past those that can't be.
     ///
-    /// - Returns: The change that puts things as they were before taking
-    ///   it back.
-    private static func revert(_ change: FileChange) throws -> FileChange {
-        let manager = FileManager.default
+    /// - Parameter body: Throws `Failure.missing` for an item that's gone.
+    private static func each<Item, Result>(
+        _ items: [Item],
+        reverted: ([Result]) -> FileChange,
+        left: ([Item]) -> FileChange,
+        _ body: (Item) throws -> Result
+    ) -> Outcome {
+        var results: [Result] = [], failed: [Item] = []
+        var outcome = Outcome()
+        for item in items {
+            do {
+                results.append(try body(item))
+            } catch {
+                outcome.problem = outcome.problem ?? error
+                if case FileOperations.Failure.missing? = error as? FileOperations.Failure { continue }
+                failed.append(item)
+            }
+        }
+        if !results.isEmpty { outcome.reverted = reverted(results) }
+        if !failed.isEmpty { outcome.left = left(failed) }
+        return outcome
+    }
+
+    private static func revert(_ change: FileChange) -> Outcome {
         switch change {
         case let .created(urls):
             // What was created goes to the trash rather than for good: it
             // may have been filled since.
             let trash = Trash.home()
-            var transfers: [Transfer] = []
-            for url in urls where manager.fileExists(atPath: url.path) || FileOperations.isSymbolicLink(url) {
-                transfers.append(Transfer(source: url, destination: try trash.trash(url)))
+            return each(urls.filter(FileOperations.isTaken), reverted: { .trashed($0, trash) }, left: { .created($0) }) { url in
+                Transfer(source: url, destination: try trash.trash(url))
             }
-            return .trashed(transfers, trash)
         case let .moved(transfers):
-            var back: [Transfer] = []
-            for transfer in transfers.reversed() {
-                guard !manager.fileExists(atPath: transfer.source.path) else {
-                    throw FileOperations.Failure.nameTaken(transfer.source.lastPathComponent)
-                }
-                try manager.moveItem(at: transfer.destination, to: transfer.source)
-                back.append(Transfer(source: transfer.destination, destination: transfer.source))
+            // The last moved goes back first.
+            let back = transfers.reversed().map { Transfer(source: $0.destination, destination: $0.source) }
+            if back.allSatisfy({ $0.source.deletingLastPathComponent() == $0.destination.deletingLastPathComponent() }) {
+                return revertNames(back)
             }
-            return .moved(back)
+            return each(back, reverted: { .moved($0) }, left: { .moved(Self.reversed($0)) }) { transfer in
+                guard FileOperations.isTaken(transfer.source) else {
+                    throw FileOperations.Failure.missing(transfer.source.lastPathComponent)
+                }
+                guard !FileOperations.isTaken(transfer.destination) else {
+                    throw FileOperations.Failure.nameTaken(transfer.destination.lastPathComponent)
+                }
+                try FileOperations.moveItem(transfer.source, to: transfer.destination)
+                return transfer
+            }
         case let .trashed(transfers, trash):
-            var restored: [URL] = []
             let items = trash.items()
-            for transfer in transfers {
-                guard let item = items.first(where: { $0.url.standardizedFileURL == transfer.destination.standardizedFileURL }) else {
-                    continue
+            return each(transfers, reverted: { .restored($0, trash) }, left: { .trashed($0, trash) }) { transfer in
+                // By their paths: the URL of a folder may end in a slash or not.
+                guard let item = items.first(where: { $0.url.standardizedFileURL.path == transfer.destination.standardizedFileURL.path }) else {
+                    throw FileOperations.Failure.missing(transfer.source.lastPathComponent)
                 }
-                restored.append(try trash.restore(item))
+                return try trash.restore(item)
             }
-            return .restored(restored, trash)
         case let .restored(urls, trash):
-            var transfers: [Transfer] = []
-            for url in urls {
-                transfers.append(Transfer(source: url, destination: try trash.trash(url)))
+            return each(urls, reverted: { .trashed($0, trash) }, left: { .restored($0, trash) }) { url in
+                guard FileOperations.isTaken(url) else {
+                    throw FileOperations.Failure.missing(url.lastPathComponent)
+                }
+                return Transfer(source: url, destination: try trash.trash(url))
             }
-            return .trashed(transfers, trash)
         }
+    }
+
+    /// Gives items their old names, together: they may have traded them.
+    private static func revertNames(_ back: [Transfer]) -> Outcome {
+        let present = back.filter { FileOperations.isTaken($0.source) }
+        var outcome = Outcome()
+        if let gone = back.first(where: { !FileOperations.isTaken($0.source) }) {
+            outcome.problem = FileOperations.Failure.missing(gone.source.lastPathComponent)
+        }
+        guard !present.isEmpty else { return outcome }
+        do {
+            try FileOperations.rename(present)
+            outcome.reverted = .moved(present)
+        } catch {
+            outcome.problem = error
+            outcome.left = .moved(reversed(present))
+        }
+        return outcome
+    }
+
+    /// The moves that moving back was of.
+    private static func reversed(_ back: [Transfer]) -> [Transfer] {
+        back.reversed().map { Transfer(source: $0.destination, destination: $0.source) }
     }
 }

@@ -68,7 +68,7 @@ struct EventDetailView: View {
                 HStack {
                     Text("Alert")
                     Spacer()
-                    Text(CalendarText.alert(event.alert))
+                    Text(CalendarText.alert(event.alert, isAllDay: event.isAllDay))
                         .foregroundStyle(Color.secondary)
                 }
             }

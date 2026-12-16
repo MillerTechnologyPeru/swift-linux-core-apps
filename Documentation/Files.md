@@ -1,6 +1,6 @@
 # Files: parity with GNOME Files
 
-2026-11-20
+2026-11-20, updated 2026-12-15
 
 What the file manager does beside what GNOME Files does, feature by feature. The list of GNOME's features comes from its user help; the app was written from that behaviour, not from GNOME's source. Network folders are left out on purpose.
 
@@ -11,15 +11,15 @@ What the file manager does beside what GNOME Files does, feature by feature. The
 | Area | Done | Partly | Missing |
 | --- | --- | --- | --- |
 | Navigation and sidebar | 7 | 1 | 4 |
-| Views and sorting | 5 | 1 | 4 |
+| Views and sorting | 6 | 1 | 4 |
 | Search | 6 | 0 | 2 |
 | Selection | 4 | 0 | 2 |
-| File operations | 12 | 2 | 6 |
+| File operations | 13 | 2 | 5 |
 | Trash | 5 | 1 | 1 |
-| Properties and permissions | 7 | 1 | 2 |
-| Drives and volumes | 4 | 0 | 1 |
-| Preferences | 3 | 0 | 3 |
-| **All** | **53** | **6** | **25** |
+| Properties and permissions | 8 | 1 | 1 |
+| Drives and volumes | 5 | 0 | 0 |
+| Preferences | 4 | 0 | 2 |
+| **All** | **58** | **6** | **20** |
 
 ## Navigation and sidebar
 
@@ -36,7 +36,7 @@ What the file manager does beside what GNOME Files does, feature by feature. The
 | Recent | Missing: needs `recently-used.xbel` read and written | |
 | Type a path (Ctrl+L) | Missing | |
 | Tabs and new windows | Missing | |
-| Drag a folder to the sidebar | Missing: Cacao has no drag and drop | |
+| Drag a folder to the sidebar | Missing: Cacao's drag and drop is within a window, and only the desktop uses it yet | |
 
 ## Views and sorting
 
@@ -47,6 +47,7 @@ What the file manager does beside what GNOME Files does, feature by feature. The
 | Reverse the order | Done | Not by hand |
 | Folders before files, or mixed | Done | Not by hand |
 | Show hidden files | Done | iOS |
+| Follow changes other apps make | Done on Linux, with inotify: the folder is read again once it's been quiet for a moment | Tests on Linux |
 | Thumbnails | Partly: a picture file shows its picture, read from the file when it is one Cacao decodes (PNG, under 8 MB) and otherwise from the desktop's thumbnail cache (`~/.cache/thumbnails`, by the freedesktop naming) when another program has left one there. Files writes no thumbnails of its own, so a JPEG or a video nothing has thumbnailed keeps its symbol | Cacao, under the desktop's compositor |
 | List columns to choose | Missing: rows show size and date only | |
 | Grid captions and zoom | Missing | |
@@ -94,13 +95,27 @@ What the file manager does beside what GNOME Files does, feature by feature. The
 | Undo and redo | Done for create, rename, move, trash and restore | Menu seen on iOS; not used |
 | Delete for good, after asking | Done | Not by hand |
 | Name conflicts when copying | Partly: both are kept, the newcomer numbered. Replace and skip exist in `FilesCore` with no dialog to choose them | |
-| Progress, pause and cancel | Partly: none; operations run to the end on the main thread, so a large copy freezes the window | |
+| Progress, pause and cancel | Partly: none. A copy or move appears under its name only when it's whole, and when one of several fails, those before it stay done and can be undone. Operations run to the end on the main thread, so a large copy freezes the window | |
 | Clipboard shared with other apps | Missing: Cacao's clipboard carries text | |
-| Drag and drop | Missing: Cacao has none | |
-| Open with another program | Missing: needs launch services | |
+| Drag and drop | Missing: Cacao's is within a window | |
+| Open with another program | Done on Linux: the apps whose desktop entries have the file's type, and Always Use It to make one the usual | Not by hand |
 | Rename music from its tags | Missing | |
 | Scripts | Missing | |
 | Preview with Space | Missing: needs the viewers | |
+
+### Keys
+
+| Keys | What they do |
+| --- | --- |
+| Ctrl+A, Escape | Select everything; stop selecting |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy or cut what's selected; paste into the folder |
+| Delete or Backspace | Move what's selected to the trash |
+| Return | Rename what's selected |
+| Ctrl+Shift+N | New folder |
+| Ctrl+Z, Ctrl+Shift+Z | Undo and redo |
+| Ctrl+H | Show hidden files, or hide them |
+
+Cacao doesn't pass on the function keys yet, so F2 doesn't rename.
 
 ## Trash
 
@@ -127,7 +142,7 @@ What the file manager does beside what GNOME Files does, feature by feature. The
 | Apply to enclosed files | Done; files keep their own execute bits | Tests only |
 | Change the group | Partly: shown, not changed | |
 | Image and video details | Missing: needs decoders | |
-| Default program for a kind | Missing: needs launch services | |
+| Default program for a kind | Done, with Always Use It in Open With, and in Settings | |
 
 ## Drives and volumes
 
@@ -138,7 +153,7 @@ What the file manager does beside what GNOME Files does, feature by feature. The
 | Mount, unmount and eject | Done through UDisks2: a tap mounts and opens, the eject button unmounts and then ejects the media, powers the drive off or detaches the disk image; Unmount in the menu | Sway, with polkit allowing it |
 | Not allowed | Done: polkit's refusal is said plainly, naming the missing authentication agent | Sway, with no agent |
 | "Volume is busy" | Done, as UDisks reports it | Tests only |
-| What to do when media is inserted | Missing: a Settings matter | |
+| What to do when media is inserted | Done by the desktop, as Settings has it | |
 
 ## Desktop
 
@@ -186,7 +201,7 @@ Files is the desktop portal's file chooser: xdg-desktop-portal hands it every ap
 | Folders before files | Done, in the folder's menu | |
 | Show hidden files | Done | |
 | List or grid | Done | |
-| Remembered between launches | Missing: every launch starts with the defaults | |
+| Remembered between launches | Done, in `~/.local/share/files/settings.json` | |
 | Single or double click | Missing; a tap opens, as on a phone | |
 | Captions, thumbnails, columns | Missing | |
 
@@ -195,7 +210,7 @@ Files is the desktop portal's file chooser: xdg-desktop-portal hands it every ap
 Planned on 2026-12-13, alongside the shell's app grid (swift-linux-shell, `Documentation/Plan.md`, "All apps"). GNOME Files has no such place; this is the Finder's Applications folder, made from desktop entries.
 
 - **`FilesCore/Applications.swift`.** A small desktop-entry reader, since core-apps doesn't depend on the shell: the same folders as the shell's `AppCatalog` (`XDG_DATA_HOME`, then `XDG_DATA_DIRS`, the first entry of an ID winning), the same rules for what's shown (`NoDisplay`, `Hidden`, `OnlyShowIn`/`NotShowIn` against `Cacao`, `TryExec`), and the same `Exec` splitting. Each app says where it came from: the system (`/usr/share`), the user (`~/.local/share`), Flatpak (its exports) or an AppRuntime bundle (`/var/lib/linux-app/.exports/share`). Launching follows the shell: a `Terminal=true` entry runs in the first of `FileOpener.terminals`.
-- **`FilesCore/FolderWatcher.swift`.** inotify, as the shell's catalog watches: a folder not there yet through its nearest parent, and a reload 300 ms after the last change. It keeps Applications current; the folder views could use it later.
+- **`FilesCore/FolderWatcher.swift`.** inotify, as the shell's catalog watches: a folder not there yet through its nearest parent, and a reload 300 ms after the last change. It keeps Applications current, and the folder views, which watch one folder without those below it.
 - **The place.** `Place.applications`, "Applications" (`square.grid.2x2`) in the sidebar after the home folders and before Starred. `LaunchTarget` takes `--applications` and `applications:///`, as it takes the trash, so `files --applications` opens it. Not in the Open and Save dialogs.
 - **`ApplicationsView`.** The folder's grid and list, with icons from the icon theme, and Files' search field. Double-click or Return opens the app. Its menu: Open, Show in Enclosing Folder (the entry's file), and Get Info (name, command, source, file). Move to Trash only for an entry in `~/.local/share/applications`; the system's aren't removed here, and Flatpak apps are removed with `flatpak` or a store.
 - **`/data/apps`** stays a folder, where Files shows each bundle by its app's name and starts it when opened. Applications is the complete list; the folder has no sidebar row of its own.
@@ -210,6 +225,5 @@ State on 2026-12-13: written, and tried in a headless Cacao session with `files 
 ## What it would take to close the gaps
 
 1. **Operations off the main thread**, with progress, cancel and the conflict dialog. This is the largest gap in daily use.
-2. **Cacao work**: drag and drop, a file clipboard, keyboard shortcuts for the menus, multiple windows, and decoding pictures other than PNG, for thumbnails Files can make itself.
-3. **Launch services** (phase A item 5 of the plan): open with another app than the default. Default apps are done.
-4. **Recent files** and remembered preferences: small, with no dependencies.
+2. **Cacao work**: drag and drop between windows, a file clipboard, the function keys, and decoding more kinds of pictures, for thumbnails Files can make itself.
+3. **Recent files**: small, with no dependencies.

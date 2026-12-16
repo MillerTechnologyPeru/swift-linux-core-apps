@@ -279,3 +279,25 @@ let served: [String: [String: SettingValue]] = [
     #expect(listed.count == SettingsPane.allCases.count)
     #expect(Set(listed) == Set(SettingsPane.allCases))
 }
+
+@Test func putsOneSettingBackAndLeavesTheOthers() {
+    var appearance = DesktopAppearance()
+    appearance.apply(.string("Adwaita"), for: .iconTheme)
+    let old = appearance
+    appearance.apply(.string("Other"), for: .iconTheme)
+    appearance.apply(.bool(true), for: .lockEnabled)
+    appearance.restore(.iconTheme, from: old)
+    #expect(appearance.iconTheme == "Adwaita")
+    #expect(appearance.locksWhenIdle == true)
+
+    // Every key goes back, also to not being known.
+    let empty = DesktopAppearance()
+    var full = DesktopAppearance(
+        colorScheme: .dark, accentColor: AccentColor(portalRed: 1, green: 0, blue: 0), contrast: .high,
+        fontName: FontDescription("Sans 11"), monospaceFontName: FontDescription("Mono 11"), iconTheme: "a", cursorTheme: "b",
+        cursorSize: 24, buttonLayout: ButtonLayout(setting: "close:"), screenOffDelay: 60, locksWhenIdle: true, effects: true
+    )
+    #expect(full.changes(from: empty).count == SettingKey.allCases.count)
+    for key in SettingKey.allCases { full.restore(key, from: empty) }
+    #expect(full == empty)
+}

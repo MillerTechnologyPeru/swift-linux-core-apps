@@ -21,23 +21,23 @@ The plan comes from reading the repos and docs. The status below is what has sin
 
 ## Status
 
-What exists as of 2026-11-20, against the prerequisites this plan names. "Merged" means on Cacao's `develop`; "on a branch" means pushed to `feature/host-input` and not merged.
+What exists as of 2026-12-15, against the prerequisites this plan names. "Merged" means on Cacao's `develop`.
 
 | Prerequisite | State | Checked on |
 | --- | --- | --- |
 | Cacao split into render, compositor and host | Merged | macOS, Debian 13 |
 | `ExternalSurface`, pixels and shared GPU buffers | Merged | Pixels on macOS and Linux; dma-bufs imported on an Intel GPU |
 | Input routed to external content (pointer, keys, scroll, touch, text) | Merged | Debian 13 (X11), Debian tablet (Wayland), postmarketOS phone |
-| Size classes from the window's size | On a branch | macOS tests; the phone |
-| Split view collapsing to one column | On a branch | macOS tests; the phone |
-| Scrolling with a finger | On a branch | The phone and the tablet. **Content does not coast after a flick; not diagnosed.** |
-| Switch that slides and can be dragged | On a branch | macOS tests only |
+| Size classes from the window's size | Merged | macOS tests; the phone |
+| Split view collapsing to one column | Merged | macOS tests; the phone |
+| Scrolling with a finger | Merged, with coasting after a flick | The phone and the tablet before it coasted; coasting in Cacao's tests |
+| Switch that slides and can be dragged | Merged | macOS tests only |
 | CMake builds of Silica and Cacao; Buildroot packages | Merged | A container simulation; no real Buildroot build |
-| Pinch zoom on a touch screen | Not started | Two fingers reach external content separately; nothing turns them into a magnify gesture for SwiftUI views |
+| Pinch zoom on a touch screen | Merged: `MagnifyGesture`, which Images zooms with | Cacao's tests |
 | Keyboard safe area, sheet detents, row swipe, pull to refresh | Not started | |
 | WebKit repo, JSC repo, shared text engine | Not started | |
 
-Touch input has now been tried by hand on two Linux devices, which the last risk in this plan asked for. It found three faults, two fixed (each finger was delivered twice; scroll views ignored fingers) and one open (no coasting).
+Touch input has now been tried by hand on two Linux devices, which the last risk in this plan asked for. It found three faults, two fixed (each finger was delivered twice; scroll views ignored fingers) and one since written but not tried on a device (no coasting).
 
 Cacao runs on postmarketOS only through a glibc root filesystem in a sandbox, because postmarketOS uses musl. A native build needs a Swift toolchain that targets musl with shared system libraries.
 
@@ -62,6 +62,7 @@ Size is relative: S is days of UI work on finished platform pieces, L needs a ne
 | Email client | AppRuntime | A TLS stream contract for IMAP and SMTP, or JMAP over `HTTPClient`; a secrets contract; background sync; MIME parsing in the guest; HTML bodies in a locked-down web view | L |
 | File manager | Native | Whole filesystem, mounts, trash, thumbnails; also hosts the system file picker | L |
 | Software store | Native | Installs and removes software, applies OS updates; plugin backends (below) | L |
+| System Monitor | Native | Nothing: it reads `/proc` and `/sys`. Added after the plan, and written | S |
 | Settings | Native | The desktop's settings service over D-Bus; NetworkManager, BlueZ, PipeWire and UPower for the panes after Appearance | L |
 
 A terminal is not in this list. The OS needs a Settings app to join Wi-Fi and pair devices, which phase D assumes. It is native, since it talks to system daemons. Its Appearance pane is written: it reads through the settings portal and changes settings through swift-linux-shell's settings service. Wi-Fi joins, leaves and forgets networks through NetworkManager; Bluetooth connects, pairs and forgets devices through BlueZ, serving the agent BlueZ asks while pairing; Power shows the battery from UPower, chooses the power mode through power-profiles-daemon, and sets when the screens turn off and lock through the settings service. Those three are tried against stand-ins for the services, not yet against a real Wi-Fi or Bluetooth device. About renames the computer through `org.freedesktop.hostname1` and shows the system, model, processor, memory and storage. Displays scales and turns each screen through the window server's session interface, and is tried in the shell with a headless screen. Mouse & Touchpad and Keyboard set GNOME's `peripherals` and `input-sources` settings, which the window server follows. Sound is PulseAudio's protocol, which PipeWire speaks. Default Apps is listed, and says it is not here yet. [SettingsParity.md](SettingsParity.md) has what is left beside GNOME Settings, and the order it comes in.
@@ -82,9 +83,9 @@ Every app is designed at phone width first and widens to tablet and desktop.
 
 | Need | Cacao today | Work |
 | --- | --- | --- |
-| Size classes | On a branch: `horizontalSizeClass` and `verticalSizeClass` from the window size, compact below 678 points wide | Merge; settle the threshold, which was chosen inside a measured range of 657 to 739 points |
-| Split view collapsing to a stack | On a branch: one column at compact width | Merge; three-column split views are untested |
-| Scrolling with a finger | On a branch, without coasting | Find why a flick does not coast on a device |
+| Size classes | Merged: `horizontalSizeClass` and `verticalSizeClass` from the window size, compact below 678 points wide | Settle the threshold, which was chosen inside a measured range of 657 to 739 points |
+| Split view collapsing to a stack | Merged: one column at compact width | Three-column split views are untested |
+| Scrolling with a finger | Merged, with coasting after a flick | Try the coasting on a device |
 | Row swipe actions | Shown in the context menu; no swipe | Real swipe with touch |
 | Sheet detents | `presentationDetents` is accepted with no effect | Half and full-height sheets with drag |
 | Pull to refresh | `refreshable` only sets the action | Draw and drive the indicator |

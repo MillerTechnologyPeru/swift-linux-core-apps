@@ -8,8 +8,8 @@ import Foundation
 import Glibc
 #endif
 
-/// Calls back when anything changes in some folders or the folders below
-/// them, once things have been quiet for a moment: an install that writes
+/// Calls back when anything changes in some folders, and in the folders below
+/// them if asked to, once things have been quiet for a moment: an install that writes
 /// many files is one change. It keeps Applications current, as the Cacao
 /// shell's own watcher keeps its app grid.
 ///
@@ -25,6 +25,9 @@ public final class FolderWatcher: @unchecked Sendable {
     public let delay: TimeInterval
 
     private let folders: [URL]
+
+    /// Whether the folders below the folders are watched too.
+    private let isDeep: Bool
 
     private let changed: @Sendable () -> Void
 
@@ -53,10 +56,13 @@ public final class FolderWatcher: @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - folders: The folders, which needn't exist yet.
+    ///   - isDeep: Whether the folders below them are watched too: for
+    ///     folders with few, as each is a watch of its own.
     ///   - delay: How long things stay quiet before `changed` is called.
     ///   - changed: Called on a queue of the watcher's after a change.
-    public init(folders: [URL], delay: TimeInterval = 0.3, changed: @escaping @Sendable () -> Void) {
+    public init(folders: [URL], isDeep: Bool = true, delay: TimeInterval = 0.3, changed: @escaping @Sendable () -> Void) {
         self.folders = folders.map(\.standardizedFileURL)
+        self.isDeep = isDeep
         self.delay = delay
         self.changed = changed
         #if canImport(Glibc)
@@ -151,8 +157,8 @@ public final class FolderWatcher: @unchecked Sendable {
         queue.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
-    /// Watches the folders as they are now: each one and the folders below
-    /// it, or its nearest parent.
+    /// Watches the folders as they are now: each one, and the folders below
+    /// it if they count, or its nearest parent.
     private func rewatch() {
         for watch in watches.keys {
             inotify_rm_watch(descriptor, watch)
@@ -163,6 +169,7 @@ public final class FolderWatcher: @unchecked Sendable {
             var isDirectory: ObjCBool = false
             if fileManager.fileExists(atPath: folder.path, isDirectory: &isDirectory), isDirectory.boolValue {
                 add(folder.path, as: .folder)
+                guard isDeep else { continue }
                 let below = fileManager.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey])
                 while let url = below?.nextObject() as? URL {
                     if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {

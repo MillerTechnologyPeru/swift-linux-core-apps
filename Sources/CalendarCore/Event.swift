@@ -30,7 +30,8 @@ public struct Event: Identifiable, Hashable, Codable, Sendable {
     /// The days a repeating event doesn't happen on after all.
     public var exceptions: Set<CivilDate> = []
 
-    /// Minutes before the start to remind, if at all.
+    /// Minutes before the start to remind, if at all. An all-day event
+    /// starts at midnight, so one to remind of on its day has fewer than 0.
     public var alert: Int?
 
     public init(
@@ -177,15 +178,33 @@ public enum Agenda {
         return weeks
     }
 
+    /// The events whose title, place or notes have a text in them, each by
+    /// one occurrence: first those to come, by the next, and then those
+    /// that are over, by the last, the latest first.
+    public static func search(_ events: [Event], for text: String, now: DateTime) -> [Occurrence] {
+        let text = text.trimmed.lowercased()
+        guard !text.isEmpty else { return [] }
+        var coming: [Occurrence] = [], over: [Occurrence] = []
+        for event in events where [event.title, event.location, event.notes].contains(where: { $0.lowercased().contains(text) }) {
+            // Far enough for what happens every year, or on 29 February.
+            let horizon = max(now, event.start).adding(minutes: 9 * 366 * 1440)
+            if let next = event.occurrences(from: now, to: horizon).first {
+                coming.append(next)
+            } else if let last = event.occurrences(from: event.start, to: now).last {
+                over.append(last)
+            }
+        }
+        return coming.sorted { $0.start < $1.start } + over.sorted { $0.start > $1.start }
+    }
+
     /// The occurrences whose alerts come due after `after` and up to
     /// `now`, by the moment each alert is due.
     public static func alerts(_ events: [Event], after: DateTime, upTo now: DateTime) -> [Occurrence] {
         guard now > after else { return [] }
-        // Alerts are at most a week before an event.
-        let horizon = now.adding(minutes: 7 * 1440 + 1)
         return events.flatMap { event -> [Occurrence] in
             guard let alert = event.alert else { return [] }
-            return event.occurrences(from: after.adding(minutes: -event.duration), to: horizon).filter { occurrence in
+            let first = after.adding(minutes: min(alert, 0) - event.duration)
+            return event.occurrences(from: first, to: now.adding(minutes: max(alert, 0) + 1)).filter { occurrence in
                 let due = occurrence.start.adding(minutes: -alert)
                 return due > after && due <= now
             }

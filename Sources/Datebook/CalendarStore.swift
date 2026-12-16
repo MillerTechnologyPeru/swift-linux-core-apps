@@ -7,6 +7,7 @@
 
 import AppUI
 import CalendarCore
+import CoreAppsUI
 import Foundation
 #if Apple
 import UniformTypeIdentifiers
@@ -40,6 +41,9 @@ final class CalendarStore: ObservableObject {
 
     let file: URL
 
+    /// Whether changes are kept: not over a file that couldn't be read.
+    private var keepsChanges = true
+
     /// When alerts were last looked for.
     private var lastCheck: DateTime
 
@@ -48,18 +52,22 @@ final class CalendarStore: ObservableObject {
         let format = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? ""
         uses24Hour = !format.contains("a")
         lastCheck = Self.dateTime(Date())
-        if let data = try? Data(contentsOf: file) {
-            do {
-                let saved = try JSONDecoder().decode(Saved.self, from: data)
-                calendars = saved.calendars.isEmpty ? CalendarInfo.defaults : saved.calendars
-                events = saved.events
-                return
-            } catch {
-                failure = "The calendar couldn't be read: \(error.localizedDescription)"
-            }
-        }
         calendars = CalendarInfo.defaults
         events = []
+        guard FileManager.default.fileExists(atPath: file.path) else { return }
+        do {
+            let saved = try JSONDecoder().decode(Saved.self, from: Data(contentsOf: file))
+            if !saved.calendars.isEmpty { calendars = saved.calendars }
+            events = saved.events
+        } catch {
+            // Nothing is written over what may still be recovered.
+            if let aside = setAsideUnreadable(file) {
+                failure = "The calendar couldn't be read, and starts empty. What it had is kept in “\(aside.lastPathComponent)”, beside it."
+            } else {
+                keepsChanges = false
+                failure = "The calendar couldn't be read: \(error.localizedDescription) Changes won't be kept."
+            }
+        }
     }
 
     /// The data folder: XDG's on Linux, Application Support on Apple's
@@ -80,6 +88,7 @@ final class CalendarStore: ObservableObject {
     }
 
     private func save() {
+        guard keepsChanges else { return }
         do {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
