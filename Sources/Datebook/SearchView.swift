@@ -21,16 +21,29 @@ struct SearchView: View {
 
     @State private var text = ""
 
+    @FocusState private var isTyping: Bool
+
     var body: some View {
         NavigationStack {
-            results
-                .navigationTitle("Find Events")
-                .searchable(text: $text, prompt: Text("Title, place or notes"))
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { done(nil) }
-                    }
+            VStack(spacing: 0) {
+                // A field of its own, as a sheet's bar hasn't room for one.
+                TextField("Title, place or notes", text: $text)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .focused($isTyping)
+                    .onAppear { isTyping = true }
+                    .padding(.horizontal, Metrics.screenPadding)
+                    .padding(.vertical, 10)
+                    .accessibilityIdentifier("find-events")
+                results
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .navigationTitle("Find Events")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { done(nil) }
                 }
+            }
         }
     }
 
@@ -38,7 +51,11 @@ struct SearchView: View {
     private var results: some View {
         let found = Agenda.search(store.shownEvents, for: text, now: store.now)
         if found.isEmpty {
-            EmptyState(text.trimmingCharacters(in: .whitespaces).isEmpty ? "Find Events" : "No Events Found")
+            if text.trimmingCharacters(in: .whitespaces).isEmpty {
+                Spacer()
+            } else {
+                EmptyState("No Events Found")
+            }
         } else {
             List(found) { occurrence in
                 Button {
