@@ -211,6 +211,8 @@ struct FindView: View {
 
     @State private var pattern = ""
 
+    @FocusState private var isFinding: Bool
+
     @State private var replacement = ""
 
     @State private var isCaseSensitive = false
@@ -232,6 +234,8 @@ struct FindView: View {
                 Section {
                     TextField("Find", text: $pattern)
                         .autocorrectionDisabled()
+                        .focused($isFinding)
+                        .onAppear { isFinding = true }
                     TextField("Replace With", text: $replacement)
                         .autocorrectionDisabled()
                     Toggle("Match Case", isOn: $isCaseSensitive)
