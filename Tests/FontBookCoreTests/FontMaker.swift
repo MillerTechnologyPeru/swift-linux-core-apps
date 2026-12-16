@@ -68,12 +68,21 @@ enum FontMaker {
     }
 
     /// An `OS/2` table with what's read of it.
-    static func os2(weight: Int = 400, type: Int = 0, vendor: String = "TEST") -> (tag: String, bytes: [UInt8]) {
+    static func os2(
+        weight: Int = 400, type: Int = 0, familyClass: Int = 0, panose: [UInt8] = [], vendor: String = "TEST"
+    ) -> (tag: String, bytes: [UInt8]) {
         var bytes = [UInt8](repeating: 0, count: 78)
         bytes.replaceSubrange(4 ..< 6, with: uint16(weight))
         bytes.replaceSubrange(8 ..< 10, with: uint16(type))
+        bytes.replaceSubrange(30 ..< 32, with: uint16(familyClass))
+        bytes.replaceSubrange(32 ..< 32 + panose.count, with: panose)
         bytes.replaceSubrange(58 ..< 62, with: Array(vendor.utf8))
         return ("OS/2", bytes)
+    }
+
+    /// A `post` table, without the names of glyphs.
+    static func post(isFixedPitch: Bool) -> (tag: String, bytes: [UInt8]) {
+        ("post", uint32(0x0003_0000) + uint32(0) + uint32(0) + uint32(isFixedPitch ? 1 : 0) + uint32(0))
     }
 
     /// A `cmap` table with one map of characters.
