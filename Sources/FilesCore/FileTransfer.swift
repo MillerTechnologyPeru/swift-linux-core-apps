@@ -196,7 +196,7 @@ extension FileOperations {
     public static func copy(_ items: [URL], to folder: URL, policy: ConflictPolicy = .keepBoth) throws -> [Transfer] {
         try checkNoneHolds(folder, items)
         return try each(items, as: { .created($0.map(\.destination)) }) { item in
-            let sameFolder = item.deletingLastPathComponent().standardizedFileURL == folder.standardizedFileURL
+            let sameFolder = item.deletingLastPathComponent().standardizedFileURL.path == folder.standardizedFileURL.path
             // Replacing an item with itself would only delete it.
             guard let target = try destination(for: item, in: folder, policy: sameFolder ? .keepBoth : policy) else {
                 return nil
