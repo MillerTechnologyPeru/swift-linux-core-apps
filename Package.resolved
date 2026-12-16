@@ -1,5 +1,5 @@
 {
-  "originHash" : "f91bf451da4386c3d0f4b57d7f86d38714fb158bbd15c269ec6ee8257dea0627",
+  "originHash" : "8a1d00eaa5e0070ac13d83f92b9ad76a9fdfbb080a5362a5706063929467796d",
   "pins" : [
     {
       "identity" : "appruntime",
@@ -65,6 +65,15 @@
       }
     },
     {
+      "identity" : "netlink",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/PureSwift/Netlink.git",
+      "state" : {
+        "revision" : "44ab31c799b1d0adcbda6ef5ec8b9b741196b722",
+        "version" : "1.3.2"
+      }
+    },
+    {
       "identity" : "sdl",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/PureSwift/SDL.git",
@@ -107,6 +116,15 @@
       "state" : {
         "revision" : "971f6dc9f6041508f406cc3cff1f10edd7767e69",
         "version" : "0.1.1"
+      }
+    },
+    {
+      "identity" : "swift-hardware",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/PureSwift/swift-hardware.git",
+      "state" : {
+        "branch" : "master",
+        "revision" : "e7d304d4b7f70c3540f39402586700b1ade6499e"
       }
     },
     {
