@@ -193,8 +193,7 @@ struct BatchRenameView: View {
     var body: some View {
         let names = items.map(\.lastPathComponent)
         let renamed = rule.names(for: names)
-        let others = Set((try? FileManager.default.contentsOfDirectory(atPath: items[0].deletingLastPathComponent().path)) ?? []).subtracting(names)
-        let problem = rule.problem(for: names, among: others)
+        let problem = rule.problem(for: items)
         return NavigationStack {
             Form {
                 Section {
