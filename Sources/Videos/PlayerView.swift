@@ -53,8 +53,34 @@ struct PlayerView: View {
         }
         .fullScreen(isPresented: $isFullScreen) {
             FullScreenPlayer(player: player) { isFullScreen = false }
+                #if Native || Apple
+                .playerKeys(player, isFullScreen: $isFullScreen)
+                #endif
+        }
+        #if Native || Apple
+        .onChange(of: player.isPlaying && player.hasVideo) { _, isWatched in ScreenAwake.set(isWatched) }
+        .onDisappear { ScreenAwake.set(false) }
+        .playerKeys(player, isFullScreen: $isFullScreen)
+        .task(id: video.id) { await goOnAndRemember() }
+        #endif
+    }
+
+    #if Native || Apple
+    /// Goes on from where a file was left, and notes where it is from then
+    /// on. An address may have a secret in it, and isn't written down.
+    private func goOnAndRemember() async {
+        guard case let .file(path) = video.source else { return }
+        while player.status == .loading {
+            try? await Task.sleep(for: .milliseconds(100))
+            guard !Task.isCancelled else { return }
+        }
+        if let position = PlaybackMemory.position(for: path) { player.seek(to: position) }
+        while !Task.isCancelled, player.status == .ready {
+            PlaybackMemory.note(player.currentTime, of: player.duration, for: path)
+            try? await Task.sleep(for: .seconds(3))
         }
     }
+    #endif
 }
 
 /// The picture filling the screen. A tap shows or hides the controls over
