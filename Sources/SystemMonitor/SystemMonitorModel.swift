@@ -92,6 +92,8 @@ final class SystemMonitorModel {
     func end(_ process: ProcessSample, force: Bool) {
         do {
             try control.end(process, force: force)
+        } catch ProcessControl.Failure.gone {
+            // It ended by itself, which is what was asked for.
         } catch {
             problem = "“\(process.name)” wasn't ended. \(error.localizedDescription)"
         }
