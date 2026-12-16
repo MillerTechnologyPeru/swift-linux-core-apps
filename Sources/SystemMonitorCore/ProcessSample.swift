@@ -74,8 +74,8 @@ public enum ProcessState: String, Sendable {
     public var title: String {
         switch self {
         case .running: "Running"
-        case .sleeping, .idle: "Waiting for something to do"
-        case .waiting: "Waiting for a disk"
+        case .sleeping, .idle: "Idle"
+        case .waiting: "Waiting on a Disk"
         case .stopped, .traced: "Stopped"
         case .ended: "Ended"
         case .unknown: "Unknown"
