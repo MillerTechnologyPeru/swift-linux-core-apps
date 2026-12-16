@@ -11,6 +11,27 @@ import FilesCore
 import Foundation
 import TextCore
 
+/// How documents are shown, kept between runs.
+struct EditorSettings: Codable, Equatable {
+
+    var wrapsLines = true
+
+    var fontSize = 15.0
+
+    static let fontSizes = 9.0...40.0
+
+    /// The settings last kept, with a size that can be read.
+    static func kept() -> EditorSettings {
+        var settings = KeptFile.settings(EditorSettings.self, of: "text-editor") ?? EditorSettings()
+        settings.changeSize(by: 0)
+        return settings
+    }
+
+    mutating func changeSize(by points: Double) {
+        fontSize = min(max(fontSize + points, Self.fontSizes.lowerBound), Self.fontSizes.upperBound)
+    }
+}
+
 /// A document's text, with what's done to it in a menu. Leaving the
 /// screen saves the document, as apps on a phone do.
 struct EditorView: View {
@@ -30,9 +51,7 @@ struct EditorView: View {
 
     @State private var isReverting = false
 
-    @State private var wrapsLines = true
-
-    @State private var fontSize = 15.0
+    @State private var settings = EditorSettings.kept()
 
     var body: some View {
         editor
@@ -77,6 +96,8 @@ struct EditorView: View {
             } message: {
                 Text(document.failure ?? "")
             }
+            .onChange(of: settings) { _, new in KeptFile.keep(new, of: "text-editor") }
+            .background { keys }
             .onDisappear { document.leave() }
     }
 
@@ -99,7 +120,7 @@ struct EditorView: View {
 
     private var textView: some View {
         TextEditor(text: $document.text)
-            .font(.system(size: CGFloat(fontSize)).monospaced())
+            .font(.system(size: CGFloat(settings.fontSize)).monospaced())
             .autocorrectionDisabled()
     }
 
@@ -112,10 +133,10 @@ struct EditorView: View {
     private var scrolled: some View {
         GeometryReader { geometry in
             ScrollViewReader { proxy in
-                ScrollView(wrapsLines ? .vertical : [.horizontal, .vertical]) {
+                ScrollView(settings.wrapsLines ? .vertical : [.horizontal, .vertical]) {
                     VStack(spacing: 0) {
                         textView
-                            .frame(width: wrapsLines ? geometry.size.width : 2000)
+                            .frame(width: settings.wrapsLines ? geometry.size.width : 2000)
                             .frame(minHeight: geometry.size.height, alignment: .top)
                         Color.clear
                             .frame(height: 0)
@@ -131,7 +152,7 @@ struct EditorView: View {
     #else
     @ViewBuilder
     private var scrolled: some View {
-        if wrapsLines {
+        if settings.wrapsLines {
             textView
         } else {
             // Lines as long as they are, scrolled sideways.
@@ -141,6 +162,23 @@ struct EditorView: View {
         }
     }
     #endif
+
+    /// The keys that do what the menu does. The text takes those for
+    /// undoing itself while it's written in.
+    private var keys: some View {
+        let isEnabled = sheet == nil && !isReverting && !document.asksWhichToKeep && document.failure == nil
+        return ZStack {
+            Color.clear.onShortcut("s", isEnabled: isEnabled) { document.save() }
+            Color.clear.onShortcut("s", modifiers: [.command, .shift], isEnabled: isEnabled) { sheet = .saveAs }
+            Color.clear.onShortcut("f", isEnabled: isEnabled) { sheet = .find }
+            Color.clear.onShortcut("z", isEnabled: isEnabled && document.history.canUndo) { document.undo() }
+            Color.clear.onShortcut("z", modifiers: [.command, .shift], isEnabled: isEnabled && document.history.canRedo) { document.redo() }
+            Color.clear.onShortcut("=", isEnabled: isEnabled) { settings.changeSize(by: 2) }
+            Color.clear.onShortcut("=", modifiers: [.command, .shift], isEnabled: isEnabled) { settings.changeSize(by: 2) }
+            Color.clear.onShortcut("-", isEnabled: isEnabled) { settings.changeSize(by: -2) }
+        }
+        .accessibilityHidden(true)
+    }
 
     @ViewBuilder
     private var menu: some View {
@@ -156,9 +194,9 @@ struct EditorView: View {
             .disabled(!document.history.canRedo)
         Button("Find and Replace…") { sheet = .find }
         Divider()
-        Toggle("Wrap Lines", isOn: $wrapsLines)
-        Button("Larger Text") { fontSize = min(40, fontSize + 2) }
-        Button("Smaller Text") { fontSize = max(9, fontSize - 2) }
+        Toggle("Wrap Lines", isOn: $settings.wrapsLines)
+        Button("Larger Text") { settings.changeSize(by: 2) }
+        Button("Smaller Text") { settings.changeSize(by: -2) }
         Divider()
         Button("Document Details") { sheet = .details }
     }
