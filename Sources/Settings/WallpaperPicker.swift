@@ -13,12 +13,12 @@ import Foundation
 import SettingsCore
 
 /// The pictures the desktop can have behind it, small, and one from
-/// elsewhere.
+/// elsewhere. Those with one for light and one for dark show half of each.
 struct WallpaperPicker: View {
 
     let settings: SettingsModel
 
-    @State private var pictures: [URL] = []
+    @State private var choices: [WallpaperChoice] = []
 
     @State private var isImporting = false
 
@@ -34,11 +34,18 @@ struct WallpaperPicker: View {
                     )
                 }
                 .accessibilityIdentifier("wallpaper-none")
-                ForEach(pictures, id: \.self) { file in
-                    WallpaperTile(title: file.deletingPathExtension().lastPathComponent, isChosen: file.path == chosen?.path, action: { choose(file) }) {
-                        Thumbnail(file: file)
+                ForEach(choices) { choice in
+                    WallpaperTile(title: choice.title, isChosen: choice.contains(chosen), action: { choose(choice) }) {
+                        ZStack(alignment: .trailing) {
+                            Thumbnail(file: choice.light)
+                            if let dark = choice.dark {
+                                Thumbnail(file: dark)
+                                    .frame(width: 52, height: 64, alignment: .trailing)
+                                    .clipped()
+                            }
+                        }
                     }
-                    .accessibilityIdentifier("wallpaper-\(file.lastPathComponent)")
+                    .accessibilityIdentifier("wallpaper-\(choice.light.lastPathComponent)")
                 }
             }
             Button("Add Picture…") { isImporting = true }
@@ -48,22 +55,21 @@ struct WallpaperPicker: View {
         .task(id: chosen) { await look(chosen: chosen) }
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.png, .jpeg]) { result in
             if case let .success(file) = result {
-                choose(file)
+                choose(WallpaperChoice(file))
             }
         }
     }
 
     @MainActor
     private func look(chosen: URL?) async {
-        let found = await Task.detached { Wallpapers.list(in: Wallpapers.folders(), chosen: chosen) }.value
-        if found != pictures { pictures = found }
+        let found = await Task.detached { Wallpapers.choices(in: Wallpapers.folders(), chosen: chosen) }.value
+        if found != choices { choices = found }
     }
 
-    /// For light and dark alike.
-    private func choose(_ file: URL?) {
-        let uri = file?.absoluteString ?? ""
-        settings.set(.wallpaper, to: uri)
-        settings.set(.darkWallpaper, to: uri)
+    /// Each for its own, or the one for light and dark alike.
+    private func choose(_ choice: WallpaperChoice?) {
+        settings.set(.wallpaper, to: choice?.light.absoluteString ?? "")
+        settings.set(.darkWallpaper, to: (choice?.dark ?? choice?.light)?.absoluteString ?? "")
     }
 }
 
@@ -100,7 +106,19 @@ private struct WallpaperTile<Content: View>: View {
     }
 }
 
-/// A picture read small, off the main thread.
+/// Reads pictures small, off the main thread and one after the other: each
+/// takes memory for all of it while it's read.
+private actor ThumbnailReader {
+
+    static let shared = ThumbnailReader()
+
+    func read(_ file: URL) -> Picture? {
+        guard !Task.isCancelled else { return nil }
+        return Picture(contentsOf: file, isReduced: true)?.fitting(256)
+    }
+}
+
+/// A picture read small.
 private struct Thumbnail: View {
 
     let file: URL
@@ -123,8 +141,8 @@ private struct Thumbnail: View {
 
     @MainActor
     private func read() async {
-        let file = file
-        let picture = await Task.detached(priority: .utility) { Picture(contentsOf: file, isReduced: true) }.value
+        let picture = await ThumbnailReader.shared.read(file)
+        guard !Task.isCancelled else { return }
         switch picture {
         case let .png(data): image = Image(pngData: data)
         case let .jpeg(jpeg): image = Image(pixels: jpeg.pixels, width: jpeg.width, height: jpeg.height, bytesPerRow: jpeg.width * 4)
