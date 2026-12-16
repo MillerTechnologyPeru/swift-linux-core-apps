@@ -92,6 +92,8 @@ public struct CalendarView: View {
 
     @State private var showsCalendars = false
 
+    @State private var isSearching = false
+
     @State private var message: String?
 
     private let importing: URL?
@@ -137,6 +139,8 @@ public struct CalendarView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
+                        Button("Find Events…") { isSearching = true }
+                            .disabled(store.events.isEmpty)
                         Button("Calendars…") { showsCalendars = true }
                         Button("Import Events…") { isImporting = true }
                         Button("Export All…") { isExporting = true }
@@ -151,6 +155,8 @@ public struct CalendarView: View {
             }
         }
         .environmentObject(store)
+        .onShortcut("f", isEnabled: !isCreating) { isSearching = true }
+        .onShortcut("n", isEnabled: !isSearching) { isCreating = true }
         .sheet(isPresented: $isCreating) {
             EventEditor(event: newEvent(), isNew: true) { saved in
                 isCreating = false
@@ -165,6 +171,17 @@ public struct CalendarView: View {
         .sheet(isPresented: $showsCalendars) {
             CalendarsView { showsCalendars = false }
                 .environmentObject(store)
+        }
+        .sheet(isPresented: $isSearching) {
+            SearchView { occurrence in
+                isSearching = false
+                if let occurrence {
+                    selected = occurrence.start.date
+                    month = occurrence.start.date.startOfMonth
+                    path.append(OccurrenceRoute(eventID: occurrence.event.id, start: occurrence.start))
+                }
+            }
+            .environmentObject(store)
         }
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.iCalendarFile]) { result in
             switch result {
