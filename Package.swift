@@ -23,8 +23,8 @@ import PackageDescription
 let package = Package(
     name: "CoreApps",
     platforms: [
-        .macOS(.v14),
-        .iOS(.v17),
+        .macOS(.v15),
+        .iOS(.v18),
     ],
     products: [
         // Guest products: what `guest.py` builds a bundle from.
@@ -116,6 +116,12 @@ let package = Package(
         // with.
         .package(
             url: "https://github.com/PureSwift/DBus.git",
+            branch: "master"
+        ),
+        // The computer's hardware, as Settings shows and changes it: its
+        // model and processor, lights, battery, power modes and clock.
+        .package(
+            url: "https://github.com/PureSwift/swift-hardware.git",
             branch: "master"
         ),
         // The fonts installed on Linux, for Font Book. The same package
@@ -619,6 +625,8 @@ let package = Package(
             name: "SettingsCore",
             dependencies: [
                 "FilesCore",
+                .product(name: "HardwareKit", package: "swift-hardware"),
+                .product(name: "HardwareKitDBus", package: "swift-hardware"),
                 .product(name: "DBus", package: "DBus", condition: .when(platforms: [.linux, .macOS])),
             ]
         ),
