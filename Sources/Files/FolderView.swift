@@ -51,6 +51,7 @@ struct FolderView: View {
         case newFolder
         case newDocument
         case selectMatching
+        case openWith(URL)
         case properties(URL)
 
         var id: String {
@@ -60,6 +61,7 @@ struct FolderView: View {
             case .newFolder: "newFolder"
             case .newDocument: "newDocument"
             case .selectMatching: "selectMatching"
+            case let .openWith(url): "openWith:" + url.path
             case let .properties(url): "properties:" + url.path
             }
         }
@@ -97,6 +99,8 @@ struct FolderView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let selection { selectionBar(selection, among: items) }
             }
+            .background { keys(for: items) }
+            .task(id: folder) { await model.follow(folder) }
             .navigationTitle(Location.title(for: folder, among: locations))
             // Shown for another folder, as when another place is chosen in
             // the sidebar, it starts afresh: nothing picked or searched for.
@@ -328,13 +332,7 @@ struct FolderView: View {
                 Button("Select Items Matching…") { sheet = .selectMatching }
                 if !urls.isEmpty {
                     Divider()
-                    Button("Rename…") {
-                        if urls.count == 1, let item = items.first(where: { $0.url == urls[0] }) {
-                            sheet = .rename(item)
-                        } else {
-                            sheet = .batchRename(urls)
-                        }
-                    }
+                    Button("Rename…") { rename(urls, among: items) }
                     Button("Duplicate") {
                         model.duplicate(urls)
                         selection = nil
@@ -356,6 +354,52 @@ struct FolderView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(Color.secondary.opacity(0.12))
+    }
+
+    // MARK: Keys
+
+    /// Whether the folder is the one in front, with nothing over it.
+    private var isInFront: Bool {
+        (path.isEmpty || path.last == .folder(folder)) && sheet == nil && condemned.isEmpty && model.failure == nil
+    }
+
+    /// The keys that do what the menus do, with the items picked.
+    private func keys(for items: [FileItem]) -> some View {
+        let urls = items.map(\.url).filter { selection?.contains($0) ?? false }
+        let hasPicked = isInFront && !urls.isEmpty
+        func trash() {
+            model.trash(urls)
+            selection = nil
+        }
+        return ZStack {
+            Color.clear.onShortcut("a", isEnabled: isInFront && !items.isEmpty) { selection = Set(items.map(\.url)) }
+            Color.clear.onShortcut(.escape, modifiers: [], isEnabled: isInFront && selection != nil) { selection = nil }
+            Color.clear.onShortcut("c", isEnabled: hasPicked) {
+                model.copy(urls)
+                selection = nil
+            }
+            Color.clear.onShortcut("x", isEnabled: hasPicked) {
+                model.cut(urls)
+                selection = nil
+            }
+            Color.clear.onShortcut("v", isEnabled: isInFront && model.clipboard != nil) { model.paste(into: folder) }
+            Color.clear.onShortcut(.delete, modifiers: [], isEnabled: hasPicked, perform: trash)
+            Color.clear.onShortcut(.deleteForward, modifiers: [], isEnabled: hasPicked, perform: trash)
+            Color.clear.onShortcut(.return, modifiers: [], isEnabled: hasPicked) { rename(urls, among: items) }
+            Color.clear.onShortcut("n", modifiers: [.command, .shift], isEnabled: isInFront) { sheet = .newFolder }
+            Color.clear.onShortcut("h", isEnabled: isInFront) { model.options.showsHidden.toggle() }
+            Color.clear.onShortcut("z", isEnabled: isInFront && model.undoStack.undoName != nil) { model.undo() }
+            Color.clear.onShortcut("z", modifiers: [.command, .shift], isEnabled: isInFront && model.undoStack.redoName != nil) { model.redo() }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func rename(_ urls: [URL], among items: [FileItem]) {
+        if urls.count == 1, let item = items.first(where: { $0.url == urls[0] }) {
+            sheet = .rename(item)
+        } else {
+            sheet = .batchRename(urls)
+        }
     }
 
     // MARK: Menus
@@ -417,6 +461,9 @@ struct FolderView: View {
             Button("Open") { path.append(.folder(item.url)) }
         } else if FileOpener.canOpen {
             Button("Open") { model.open(item.url) }
+            if model.showsApplications {
+                Button("Open With…") { sheet = .openWith(item.url) }
+            }
         }
         if isSearching {
             Button("Open Item Location") { path.append(.folder(item.url.deletingLastPathComponent())) }
@@ -489,6 +536,8 @@ struct FolderView: View {
                     selection = Set(items.filter { matcher.matches($0.name) }.map(\.url))
                 }
             }
+        case let .openWith(url):
+            OpenWithView(file: url) { self.sheet = nil }
         case let .properties(url):
             PropertiesView(url: url) { self.sheet = nil }
         }
