@@ -171,6 +171,9 @@ private struct PretendLibrary: FontLibrary {
         #expect(regular.postScriptName != nil)
         #expect(regular.languages.contains("en"))
         #expect(regular.location != .file)
+        #expect(regular.category == .sansSerif)
+        #expect(!regular.isFixedWidth)
+        #expect(faces.contains { ["DejaVu Sans Mono", "Courier New"].contains($0.family) && $0.isFixedWidth })
         #expect(family.faces.contains { $0.weight == 700 && $0.style == "Bold" })
     }
 
@@ -211,6 +214,16 @@ private struct PretendLibrary: FontLibrary {
 #endif
 
 #if os(Linux) && Native
+
+@Suite struct FontConfigSpacingTests {
+
+    @Test func knowsFixedWidth() {
+        #expect(FontConfigLibrary.isFixedWidth(spacing: 100))
+        #expect(FontConfigLibrary.isFixedWidth(spacing: 90))
+        #expect(!FontConfigLibrary.isFixedWidth(spacing: 0))
+        #expect(!FontConfigLibrary.isFixedWidth(spacing: nil))
+    }
+}
 
 /// Installs in the user's own font folder, and so runs only where the tests
 /// are told it's theirs to use: in a container, or with `$XDG_DATA_HOME` set
