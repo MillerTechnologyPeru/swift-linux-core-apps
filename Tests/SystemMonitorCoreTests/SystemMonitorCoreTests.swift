@@ -285,6 +285,12 @@ private final class Root: @unchecked Sendable {
         let sleep = Process()
         sleep.executableURL = URL(fileURLWithPath: "/bin/sleep")
         sleep.arguments = ["60"]
+        // A process has the signals blocked that the thread starting it has,
+        // and a test's thread has them all.
+        var none = sigset_t(), blocked = sigset_t()
+        sigemptyset(&none)
+        pthread_sigmask(SIG_SETMASK, &none, &blocked)
+        defer { pthread_sigmask(SIG_SETMASK, &blocked, nil) }
         try sleep.run()
         defer { if sleep.isRunning { sleep.terminate() } }
         let process = try #require(ProcFiles().processes().first { $0.id.number == sleep.processIdentifier })
