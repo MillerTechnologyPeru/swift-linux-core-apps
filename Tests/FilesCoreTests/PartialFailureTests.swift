@@ -76,7 +76,37 @@ private func names(in folder: URL) throws -> [String] {
         }
     }
 
+    @Test func aFolderComesBackFromTheTrash() throws {
+        try withScratchFolder { folder in
+            let trash = Trash(directory: folder.appendingPathComponent("Trash"))
+            let papers = try FileOperations.createFolder(named: "Papers", in: folder)
+            try write("text", to: papers.appendingPathComponent("a.txt"))
+            var stack = UndoStack()
+            stack.record(.trashed([Transfer(source: papers, destination: try trash.trash(papers))], trash))
+            #expect(!exists(papers))
+            try stack.undo()
+            #expect(try names(in: papers) == ["a.txt"])
+            try stack.redo()
+            #expect(!exists(papers))
+            try stack.undo()
+            #expect(try names(in: papers) == ["a.txt"])
+        }
+    }
+
     // MARK: Copying and moving
+
+    @Test func replacingAnItemWithItselfKeepsIt() throws {
+        try withScratchFolder { folder in
+            let file = try write("text", to: folder.appendingPathComponent("a.txt"))
+            // The same folder, whether or not it's said to be one.
+            for isDirectory in [true, false] {
+                let same = URL(fileURLWithPath: folder.path, isDirectory: isDirectory)
+                try FileOperations.copy([file], to: same, policy: .replace)
+                #expect(try text(file) == "text")
+            }
+            #expect(try names(in: folder) == ["a 2.txt", "a 3.txt", "a.txt"])
+        }
+    }
 
     @Test func whatWasMovedBeforeAFailureIsTold() throws {
         try withScratchFolder { folder in
