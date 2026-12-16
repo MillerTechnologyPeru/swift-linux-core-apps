@@ -167,6 +167,25 @@ public extension DesktopAppearance {
         return self != old
     }
 
+    /// Puts one key back as it was in an appearance from before, unknown if
+    /// it was, and leaves the others.
+    mutating func restore(_ key: SettingKey, from old: DesktopAppearance) {
+        switch key {
+        case .colorScheme: colorScheme = old.colorScheme
+        case .contrast: contrast = old.contrast
+        case .accentColor: accentColor = old.accentColor
+        case .fontName: fontName = old.fontName
+        case .monospaceFontName: monospaceFontName = old.monospaceFontName
+        case .iconTheme: iconTheme = old.iconTheme
+        case .cursorTheme: cursorTheme = old.cursorTheme
+        case .cursorSize: cursorSize = old.cursorSize
+        case .buttonLayout: buttonLayout = old.buttonLayout
+        case .idleDelay: screenOffDelay = old.screenOffDelay
+        case .lockEnabled: locksWhenIdle = old.locksWhenIdle
+        case .effects: effects = old.effects
+        }
+    }
+
     /// Applies a `SettingChanged(s namespace, s key, v value)`. Returns
     /// whether the appearance changed.
     @discardableResult
