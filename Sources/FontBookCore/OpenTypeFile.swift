@@ -36,8 +36,14 @@ public struct OpenTypeFile: Sendable {
 
     public init?(contentsOf file: URL) {
         // Mapped, since fonts for Chinese and Japanese are large and only
-        // some tables are read.
-        guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return nil }
+        // some tables are read. Elsewhere than on Apple's platforms, what's
+        // mapped if it's safe never is.
+        #if canImport(Darwin)
+        let options = Data.ReadingOptions.mappedIfSafe
+        #else
+        let options = Data.ReadingOptions.alwaysMapped
+        #endif
+        guard let data = try? Data(contentsOf: file, options: options) else { return nil }
         self.init(data: data)
     }
 
@@ -159,7 +165,7 @@ extension OpenTypeFace {
     }
 }
 
-// MARK: - Licensing
+// MARK: - Licensing and looks
 
 extension OpenTypeFace {
 
@@ -195,6 +201,23 @@ extension OpenTypeFace {
     /// The weight class: 400 is regular, 700 bold.
     public var weightClass: Int? {
         table("OS/2")?.uint16(at: 4).map(Int.init)
+    }
+
+    /// What the font looks like, as its `OS/2` table says.
+    var category: FontCategory? {
+        guard let table = table("OS/2"), let familyClass = table.uint16(at: 30) else { return nil }
+        return FontCategory(familyClass: familyClass, panose: table.bytes(at: 32, count: 10).map(Array.init) ?? [])
+    }
+
+    /// Whether the font is said to be of fixed width, by its `post` table or
+    /// by PANOSE. Some of its characters may still be wider, which font
+    /// systems that measure them hold against it.
+    var isFixedWidth: Bool {
+        if let isFixedPitch = table("post")?.uint32(at: 12), isFixedPitch != 0 { return true }
+        guard let panose = table("OS/2")?.bytes(at: 32, count: 10).map(Array.init) else { return false }
+        // The fourth digit is the proportion of text fonts only. Some leave
+        // the first at 0, which is any.
+        return (panose[0] == 0 || panose[0] == 2) && panose[3] == 9
     }
 }
 
