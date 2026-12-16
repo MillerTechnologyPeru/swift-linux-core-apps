@@ -60,49 +60,95 @@ struct EditorView: View {
                 }
             }
             .confirmationDialog("Discard the changes to “\(document.name)”?", isPresented: $isReverting, titleVisibility: .visible) {
-                Button("Discard Changes", role: .destructive) { document.revert() }
+                Button("Discard Changes", role: .destructive) { document.discardChanges() }
                 Button("Cancel", role: .cancel) { }
             } message: {
-                Text("The document goes back to how it was last saved.")
+                Text("The document goes back to how it was when you opened it or last saved it yourself.")
+            }
+            .confirmationDialog("“\(document.name)” was changed by another app.", isPresented: $document.asksWhichToKeep, titleVisibility: .visible) {
+                Button("Keep Mine", role: .destructive) { document.saveMine() }
+                Button("Reload the File") { document.reload() }
+                Button("Cancel", role: .cancel) { }
+            } message: {
+                Text("Keeping yours replaces the other app's changes. Reloading replaces yours, which Undo brings back.")
             }
             .alert("Couldn't Save", isPresented: failureIsShown) {
                 Button("OK") { document.failure = nil }
             } message: {
                 Text(document.failure ?? "")
             }
-            .onDisappear {
-                if document.isModified { document.save() }
-            }
+            .onDisappear { document.leave() }
     }
 
     private var failureIsShown: Binding<Bool> {
         Binding(get: { document.failure != nil }, set: { if !$0 { document.failure = nil } })
     }
 
-    @ViewBuilder
     private var editor: some View {
-        if wrapsLines {
-            TextEditor(text: $document.text)
-                .font(.system(size: CGFloat(fontSize)).monospaced())
-                .autocorrectionDisabled()
-        } else {
-            // Lines as long as they are, scrolled sideways.
-            ScrollView(.horizontal) {
-                TextEditor(text: $document.text)
-                    .font(.system(size: CGFloat(fontSize)).monospaced())
-                    .autocorrectionDisabled()
-                    .frame(width: 2000)
+        VStack(spacing: 0) {
+            if document.file.isDamaged {
+                Text("Parts of this file aren't text, and show as “\u{FFFD}”. Saving loses them, so it's only saved when you choose Save.")
+                    .font(.footnote)
+                    .foregroundStyle(Color.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(Metrics.screenPadding)
+            }
+            scrolled
+        }
+    }
+
+    private var textView: some View {
+        TextEditor(text: $document.text)
+            .font(.system(size: CGFloat(fontSize)).monospaced())
+            .autocorrectionDisabled()
+    }
+
+    #if Native
+    /// What's scrolled to as text is written at the end.
+    private static let end = "end"
+
+    /// Cacao's text view is as tall as its text, and leaves scrolling to
+    /// what it's in.
+    private var scrolled: some View {
+        GeometryReader { geometry in
+            ScrollViewReader { proxy in
+                ScrollView(wrapsLines ? .vertical : [.horizontal, .vertical]) {
+                    VStack(spacing: 0) {
+                        textView
+                            .frame(width: wrapsLines ? geometry.size.width : 2000)
+                            .frame(minHeight: geometry.size.height, alignment: .top)
+                        Color.clear
+                            .frame(height: 0)
+                            .id(Self.end)
+                    }
+                }
+                .onChange(of: document.text) { old, new in
+                    if new.utf8.count > old.utf8.count, new.hasPrefix(old) { proxy.scrollTo(Self.end, anchor: .bottomLeading) }
+                }
             }
         }
     }
+    #else
+    @ViewBuilder
+    private var scrolled: some View {
+        if wrapsLines {
+            textView
+        } else {
+            // Lines as long as they are, scrolled sideways.
+            ScrollView(.horizontal) {
+                textView.frame(width: 2000)
+            }
+        }
+    }
+    #endif
 
     @ViewBuilder
     private var menu: some View {
         Button("Save") { document.save() }
-            .disabled(!document.isModified)
+            .disabled(!document.isModified && !document.canDiscard)
         Button("Save As…") { sheet = .saveAs }
         Button("Discard Changes…", role: .destructive) { isReverting = true }
-            .disabled(!document.isModified)
+            .disabled(!document.canDiscard)
         Divider()
         Button("Undo") { document.undo() }
             .disabled(!document.history.canUndo)
@@ -164,21 +210,21 @@ struct FindView: View {
                     }
                     Section(total > matches.count ? "First \(matches.count) Matches" : "Matches") {
                         ForEach(Array(matches.enumerated()), id: \.offset) { _, match in
-                            Button {
-                                document.replace(match, of: search, with: replacement)
-                                report = nil
-                            } label: {
+                            HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(match.lineText.trimmingCharacters(in: .whitespaces))
                                         .font(.footnote.monospaced())
                                         .lineLimit(2)
-                                        .foregroundStyle(Color.primary)
-                                    Text("Line \(match.line), column \(match.column) · tap to replace")
+                                    Text("Line \(match.line), column \(match.column)")
                                         .font(.caption2)
                                         .foregroundStyle(Color.secondary)
                                 }
+                                Spacer(minLength: 0)
+                                Button("Replace") {
+                                    document.replace(match, of: search, with: replacement)
+                                    report = nil
+                                }
                             }
-                            .plainButton()
                         }
                     }
                 }
