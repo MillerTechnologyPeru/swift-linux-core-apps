@@ -44,6 +44,35 @@ private struct FileStamp: Equatable {
     }
 }
 
+/// The documents with something unsaved, which are saved as the program
+/// ends: closing the last window ends it, without the editor's view hearing
+/// of it.
+@MainActor
+private enum Unsaved {
+
+    private static var documents: [ObjectIdentifier: Document] = [:]
+
+    private static var savesAtExit = false
+
+    static func keep(_ document: Document) {
+        documents[ObjectIdentifier(document)] = document
+        guard !savesAtExit else { return }
+        savesAtExit = true
+        atexit {
+            // The program ends on the main thread, and nowhere else is it
+            // safe to look.
+            guard Thread.isMainThread else { return }
+            MainActor.assumeIsolated {
+                for document in Array(Unsaved.documents.values) { document.leave() }
+            }
+        }
+    }
+
+    static func forget(_ document: Document) {
+        documents[ObjectIdentifier(document)] = nil
+    }
+}
+
 /// A text file being edited: its text, the edits made to it, and where it
 /// is on disk.
 ///
@@ -65,7 +94,10 @@ final class Document: ObservableObject {
         didSet {
             // An edit recorded already, as undoing is, only needs saving.
             if text != history.current { history.record(text, at: Self.now) }
-            if text != oldValue { saveSoon() }
+            if text != oldValue {
+                Unsaved.keep(self)
+                saveSoon()
+            }
         }
     }
 
@@ -190,6 +222,7 @@ final class Document: ObservableObject {
     /// document that can't save itself goes into a file beside its own.
     func leave() {
         saving?.cancel()
+        Unsaved.forget(self)
         guard isModified else { return }
         if savesItself, !isChangedOnDisk, write(to: url) { return }
         let folder = url.deletingLastPathComponent()
@@ -222,6 +255,7 @@ final class Document: ObservableObject {
         waits = false
         stamp = FileStamp(of: url)
         history.markSaved()
+        Unsaved.forget(self)
         return true
     }
 
@@ -294,6 +328,7 @@ final class Document: ObservableObject {
         replaceText(with: read.text)
         saving?.cancel()
         history.markSaved()
+        Unsaved.forget(self)
     }
 
     private func replaceText(with text: String) {
@@ -303,6 +338,7 @@ final class Document: ObservableObject {
 
     func setLineEnding(_ ending: LineEnding) {
         file.lineEnding = ending
+        Unsaved.keep(self)
         saveSoon()
     }
 
