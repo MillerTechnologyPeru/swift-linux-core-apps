@@ -28,6 +28,7 @@ option(COREAPPS_BUILD_SOFTWARE "Build Software" ON)
 option(COREAPPS_BUILD_SETTINGS "Build Settings" ON)
 option(COREAPPS_BUILD_FONT_BOOK "Build Font Book" ON)
 option(COREAPPS_BUILD_BROWSER "Build Browser, whose pages are WPE WebKit's" ON)
+option(COREAPPS_BUILD_SCREENSHOT "Build Screenshot, which runs the shell's CacaoScreenshot" ON)
 set(COREAPPS_VERSION "0.1" CACHE STRING "The apps' version, in their manifests")
 set(COREAPPS_BUILD "1" CACHE STRING "The apps' build number, in their manifests")
 
@@ -73,7 +74,7 @@ endif()
 
 # The file manager's model, whose trash Font Book moves fonts to, and which
 # knows the installed apps for Settings.
-if(COREAPPS_BUILD_FILES OR COREAPPS_BUILD_FONT_BOOK OR COREAPPS_BUILD_SETTINGS)
+if(COREAPPS_BUILD_FILES OR COREAPPS_BUILD_FONT_BOOK OR COREAPPS_BUILD_SETTINGS OR COREAPPS_BUILD_SCREENSHOT)
   coreapps_add_module(FilesCore)
 endif()
 
@@ -143,6 +144,28 @@ if(COREAPPS_BUILD_BROWSER)
     SOURCE Sources/BrowserNative/main.swift
     CATEGORIES Network WebBrowser
     MIMETYPES text/html x-scheme-handler/http x-scheme-handler/https)
+endif()
+
+if(COREAPPS_BUILD_SCREENSHOT)
+  coreapps_add_module(ScreenshotCore)
+  target_link_libraries(ScreenshotCore PUBLIC FilesCore)
+
+  coreapps_add_module(Screenshot)
+  # Screenshot's views and model belong to the main actor, as SwiftPM
+  # builds them.
+  target_compile_options(Screenshot PRIVATE
+    "$<$<COMPILE_LANGUAGE:Swift>:SHELL:-default-isolation MainActor>")
+  target_link_libraries(Screenshot PUBLIC AppUI CoreAppsUI FilesCore ScreenshotCore)
+
+  coreapps_add_app(
+    ID org.pureswift.screenshot
+    NAME Screenshot
+    DESCRIPTION "Take pictures of the screen, a window or an area"
+    ICON accessories-screenshot-tool
+    EXECUTABLE screenshot
+    MODULE Screenshot
+    SOURCE Sources/ScreenshotNative/main.swift
+    CATEGORIES Utility Graphics)
 endif()
 
 if(COREAPPS_BUILD_SOFTWARE)
