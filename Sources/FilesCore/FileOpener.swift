@@ -4,6 +4,13 @@
 //
 
 import Foundation
+#if canImport(Glibc)
+import Glibc
+#elseif canImport(Musl)
+import Musl
+#elseif canImport(Darwin)
+import Darwin
+#endif
 
 /// Handing files to other programs: the one that opens a kind of file, a
 /// terminal, the archivers.
@@ -23,18 +30,33 @@ public enum FileOpener {
 
     /// Runs a program, waiting for it if asked.
     ///
+    /// - Parameter progress: Stops a program that's waited for when it's
+    ///   cancelled.
     /// - Returns: What it exited with, or 0 for one not waited for.
     @discardableResult
-    static func run(_ program: URL, _ arguments: [String], in folder: URL? = nil, waits: Bool = false) throws -> Int32 {
+    static func run(
+        _ program: URL, _ arguments: [String], in folder: URL? = nil, waits: Bool = false, progress: FileProgress? = nil
+    ) throws -> Int32 {
         let process = Process()
         process.executableURL = program
         process.arguments = arguments
         process.currentDirectoryURL = folder
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
+        guard waits else {
+            try process.run()
+            return 0
+        }
+        let ended = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in ended.signal() }
         try process.run()
-        guard waits else { return 0 }
-        process.waitUntilExit()
+        while ended.wait(timeout: .now() + 0.1) == .timedOut {
+            guard progress?.isCancelled == true else { continue }
+            // It may have inherited other signals blocked.
+            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+            ended.wait()
+            throw CancellationError()
+        }
         return process.terminationStatus
     }
 
@@ -140,27 +162,39 @@ public enum Archive {
         return name
     }
 
-    /// Unpacks an archive into a new folder beside it, named after it.
+    /// Unpacks an archive into a new folder beside it, named after it once
+    /// everything is in it.
     ///
     /// - Returns: The folder.
     @discardableResult
-    public static func extract(_ archive: URL) throws -> URL {
+    public static func extract(_ archive: URL, progress: FileProgress? = nil) throws -> URL {
         #if os(macOS) || os(Linux)
+        progress?.begin(archive.lastPathComponent)
         let parent = archive.deletingLastPathComponent()
-        let folder = try FileOperations.createFolder(named: stem(of: archive.lastPathComponent), in: parent)
-        let status: Int32
-        if archive.lastPathComponent.lowercased().hasSuffix(".zip"), let unzip = FileOpener.find("unzip") {
-            status = try FileOpener.run(unzip, ["-q", archive.path, "-d", folder.path], waits: true)
-        } else if let tar = FileOpener.find(archive.lastPathComponent.lowercased().hasSuffix(".zip") ? "bsdtar" : "tar") {
-            status = try FileOpener.run(tar, ["-xf", archive.path, "-C", folder.path], waits: true)
-        } else {
-            status = 127
+        let stem = FileName.cleaned(stem(of: archive.lastPathComponent))
+        if let problem = FileName.problem(with: stem) { throw problem }
+        let partial = FileOperations.passingName(in: parent)
+        try FileManager.default.createDirectory(at: partial, withIntermediateDirectories: false)
+        do {
+            let status: Int32
+            if archive.lastPathComponent.lowercased().hasSuffix(".zip"), let unzip = FileOpener.find("unzip") {
+                status = try FileOpener.run(unzip, ["-q", archive.path, "-d", partial.path], waits: true, progress: progress)
+            } else if let tar = FileOpener.find(archive.lastPathComponent.lowercased().hasSuffix(".zip") ? "bsdtar" : "tar") {
+                status = try FileOpener.run(tar, ["-xf", archive.path, "-C", partial.path], waits: true, progress: progress)
+            } else {
+                status = 127
+            }
+            guard status == 0 else {
+                throw FileOperations.Failure.unsupported("“\(archive.lastPathComponent)” couldn't be unpacked.")
+            }
+            let name = FileName.unique(stem, among: FileOperations.names(in: parent))
+            let folder = parent.appendingPathComponent(name, isDirectory: true)
+            try FileManager.default.moveItem(at: partial, to: folder)
+            return folder
+        } catch {
+            TreeCopy.discard(partial)
+            throw error
         }
-        guard status == 0 else {
-            try? FileManager.default.removeItem(at: folder)
-            throw FileOperations.Failure.unsupported("“\(archive.lastPathComponent)” couldn't be unpacked.")
-        }
-        return folder
         #else
         throw FileOperations.Failure.unsupported("Archives can't be unpacked here.")
         #endif
@@ -185,19 +219,33 @@ public enum Archive {
         })
     }
 
-    /// Packs items into a `.tar.gz` beside the first of them.
+    /// Packs items into a `.tar.gz` beside the first of them, which gets
+    /// its name once it's whole.
     ///
     /// - Parameter name: The archive's name without an extension; one
     ///   item's own name if left out, else "Archive".
     /// - Returns: The archive.
     @discardableResult
-    public static func compress(_ items: [URL], named name: String? = nil) throws -> URL {
+    public static func compress(_ items: [URL], named name: String? = nil, progress: FileProgress? = nil) throws -> URL {
         #if os(macOS) || os(Linux)
         guard let first = items.first, let tar = FileOpener.find("tar") else {
             throw FileOperations.Failure.unsupported("Archives can't be made here.")
         }
         let parent = first.deletingLastPathComponent()
         let stem = name ?? (items.count == 1 ? first.lastPathComponent : "Archive")
+        let partial = FileOperations.passingName(in: parent)
+        let (folder, paths) = layout(of: items)
+        do {
+            let status = try FileOpener.run(
+                tar, ["-czf", partial.path, "-C", folder.path, "--"] + paths, waits: true, progress: progress
+            )
+            guard status == 0 else {
+                throw FileOperations.Failure.unsupported("The archive couldn't be made.")
+            }
+        } catch {
+            try? FileManager.default.removeItem(at: partial)
+            throw error
+        }
         // The number goes before the whole extension: "Photos 2.tar.gz".
         let taken = FileOperations.names(in: parent)
         var unique = stem + ".tar.gz", number = 2
@@ -206,12 +254,7 @@ public enum Archive {
             number += 1
         }
         let archive = parent.appendingPathComponent(unique)
-        let (folder, paths) = layout(of: items)
-        let status = try FileOpener.run(tar, ["-czf", archive.path, "-C", folder.path, "--"] + paths, waits: true)
-        guard status == 0 else {
-            try? FileManager.default.removeItem(at: archive)
-            throw FileOperations.Failure.unsupported("The archive couldn't be made.")
-        }
+        try FileManager.default.moveItem(at: partial, to: archive)
         return archive
         #else
         throw FileOperations.Failure.unsupported("Archives can't be made here.")
