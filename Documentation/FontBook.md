@@ -90,12 +90,15 @@ FontBookCore uses Foundation and has no UI. It contains:
 - **`OpenTypeFile`, a small reader in pure Swift.** It is the same on both platforms and tested with fixture fonts. It reads:
   - the table directory, and the headers of collections;
   - `name`: copyright, designer, license and its URL, description, version, and the font's own sample text;
-  - `OS/2`: vendor, weight class, and whether the license lets the font be embedded;
+  - `OS/2`: vendor, weight class, what the font looks like, and whether the license lets the font be embedded;
   - `fvar`: the axes and named instances of a variable font.
 
   Neither fontconfig nor Core Text gives the copyright, designer or license, and the info pane needs them.
 - **Validation before installing.** A file must be one that FreeType or Core Text can read. If it shares a PostScript name with an installed face, the app warns that it duplicates that face.
 - **Search** by family, style, language and format.
+- **Filter** by category and fixed width, for whole families, as their regular face is, or the nearest to it that has a category:
+  - The category is sans serif, serif, script, display or symbols. It comes from `OS/2`: script, display and symbols from PANOSE, and the rest from the family class and then PANOSE. A name with a word such as "Symbols" or "Emoji" counts before that, and one with "Sans" or "Serif" after it. A font that says none of these is only listed under any category.
+  - Fixed width comes from fontconfig's spacing or Core Text's monospace trait, or else from what the font says in `post` or PANOSE: fontconfig measures every character, and Noto Sans Mono has some that are wider. Fonts of symbols and emoji don't count.
 
 The fontconfig backend is only in the Native flavor: the guest flavor is also built with the static SDK, which has no fontconfig. `OpenTypeFile` reads the `cmap` table too, for the characters a font covers, as the Characters view needs them on both platforms.
 
@@ -104,6 +107,7 @@ The fontconfig backend is only in the Native flavor: the guest flavor is also bu
 FontBook takes Settings' arrangement: the views and model belong to the main actor. It is laid out for a phone-width window first, and its split view collapses to one column.
 
 - **Scope:** All, My Fonts or System, picked above the list of families rather than in a sidebar of its own, so that a phone-width window has one screen fewer. Collections come in a later phase.
+- **Filter:** a pop-up menu for the category and one for the width, under the scope.
 - **List of families**, each with its number of faces, and a search field.
 - **Preview** of the selected family or face. It has three views:
   - **Sample:** the font's own sample text, or a pangram. Each face appears on its own line. The text is editable and a slider sets the size.
