@@ -28,7 +28,7 @@ struct TrashView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button("Restore All") {
-                            model.perform { .restored(try trash.restore(items), trash) }
+                            model.restore(items, from: trash)
                         }
                         Button("Empty Trash…", role: .destructive) { isEmptying = true }
                     } label: {
@@ -39,7 +39,7 @@ struct TrashView: View {
             }
             .confirmationDialog("Empty the trash?", isPresented: $isEmptying, titleVisibility: .visible) {
                 Button("Empty Trash", role: .destructive) {
-                    model.attempt { try trash.empty() }
+                    model.empty(trash)
                 }
                 Button("Cancel", role: .cancel) { }
             } message: {
@@ -68,16 +68,16 @@ struct TrashView: View {
                         }
                         Spacer(minLength: 0)
                         Button("Restore") {
-                            model.perform { .restored([try trash.restore(item)], trash) }
+                            model.restore([item], from: trash)
                         }
                     }
                     .frame(minHeight: Metrics.minimumTarget - 8)
                     .contextMenu {
                         Button("Restore From Trash") {
-                            model.perform { .restored([try trash.restore(item)], trash) }
+                            model.restore([item], from: trash)
                         }
                         Button("Delete Permanently", role: .destructive) {
-                            model.attempt { try trash.delete(item) }
+                            model.delete(item, from: trash)
                         }
                     }
                 }

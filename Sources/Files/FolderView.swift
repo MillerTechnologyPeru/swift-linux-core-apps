@@ -360,7 +360,7 @@ struct FolderView: View {
 
     /// Whether the folder is the one in front, with nothing over it.
     private var isInFront: Bool {
-        (path.isEmpty || path.last == .folder(folder)) && sheet == nil && condemned.isEmpty && model.failure == nil
+        (path.isEmpty || path.last == .folder(folder)) && sheet == nil && condemned.isEmpty && model.failure == nil && model.pending == nil
     }
 
     /// The keys that do what the menus do, with the items picked.
@@ -388,8 +388,8 @@ struct FolderView: View {
             Color.clear.onShortcut(.return, modifiers: [], isEnabled: hasPicked) { rename(urls, among: items) }
             Color.clear.onShortcut("n", modifiers: [.command, .shift], isEnabled: isInFront) { sheet = .newFolder }
             Color.clear.onShortcut("h", isEnabled: isInFront) { model.options.showsHidden.toggle() }
-            Color.clear.onShortcut("z", isEnabled: isInFront && model.undoStack.undoName != nil) { model.undo() }
-            Color.clear.onShortcut("z", modifiers: [.command, .shift], isEnabled: isInFront && model.undoStack.redoName != nil) { model.redo() }
+            Color.clear.onShortcut("z", isEnabled: isInFront && model.undoName != nil) { model.undo() }
+            Color.clear.onShortcut("z", modifiers: [.command, .shift], isEnabled: isInFront && model.redoName != nil) { model.redo() }
         }
         .accessibilityHidden(true)
     }
@@ -437,10 +437,10 @@ struct FolderView: View {
         Toggle("Folders First", isOn: $model.options.foldersFirst)
         Toggle("Show Hidden Files", isOn: $model.options.showsHidden)
         Divider()
-        if let name = model.undoStack.undoName {
+        if let name = model.undoName {
             Button("Undo \(name)") { model.undo() }
         }
-        if let name = model.undoStack.redoName {
+        if let name = model.redoName {
             Button("Redo \(name)") { model.redo() }
         }
         if model.bookmarks.contains(folder) {

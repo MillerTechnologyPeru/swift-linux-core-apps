@@ -61,6 +61,18 @@ extension FileOperations {
         FileManager.default.fileExists(atPath: url.path) || isSymbolicLink(url)
     }
 
+    /// The items whose names are taken in a folder, to ask about before
+    /// they're copied or moved there. One that's in the folder already
+    /// isn't: a copy of it goes beside it, and a move leaves it be.
+    public static func conflicts(of items: [URL], in folder: URL) -> [URL] {
+        items.filter { !isItem($0, in: folder) && isTaken(folder.appendingPathComponent($0.lastPathComponent)) }
+    }
+
+    /// Whether a folder is the one an item is in.
+    private static func isItem(_ item: URL, in folder: URL) -> Bool {
+        item.deletingLastPathComponent().standardizedFileURL.path == folder.standardizedFileURL.path
+    }
+
     /// Where an item lands in a folder under a policy, or `nil` to skip it.
     /// Under `.replace`, something may be there to be replaced.
     private static func destination(for item: URL, in folder: URL, policy: ConflictPolicy) throws -> URL? {
@@ -69,7 +81,8 @@ extension FileOperations {
         guard isTaken(target) else { return target }
         switch policy {
         case .keepBoth:
-            return folder.appendingPathComponent(FileName.unique(name, among: names(in: folder)))
+            // The one there may have the name in other capitals.
+            return folder.appendingPathComponent(FileName.unique(name, among: names(in: folder).union([name])))
         case .replace:
             // Replacing the folder an item is in would delete the item.
             guard !isFolder(item.deletingLastPathComponent(), within: target) else {
@@ -87,7 +100,7 @@ extension FileOperations {
     }
 
     /// A hidden name in a folder, for an item on its way in or out.
-    private static func passingName(in folder: URL) -> URL {
+    static func passingName(in folder: URL) -> URL {
         folder.appendingPathComponent(".\(UUID().uuidString).partial")
     }
 
@@ -111,26 +124,26 @@ extension FileOperations {
 
     /// Copies an item under a hidden name first, so that a copy that fails
     /// leaves neither half a file nor anything missing.
-    private static func copyItem(_ item: URL, to target: URL, replacing: Bool) throws {
+    private static func copyItem(_ item: URL, to target: URL, replacing: Bool, progress: FileProgress?) throws {
         let partial = passingName(in: target.deletingLastPathComponent())
         do {
-            try FileManager.default.copyItem(at: item, to: partial)
+            try TreeCopy(progress: progress).copy(item, to: partial)
             try settle(partial, at: target, replacing: replacing)
         } catch {
-            try? FileManager.default.removeItem(at: partial)
+            TreeCopy.discard(partial)
             throw error
         }
     }
 
     /// Moves an item, to another disk too: there it's copied, and deleted
     /// where it was only once the copy is whole.
-    static func moveItem(_ item: URL, to target: URL, replacing: Bool = false) throws {
+    static func moveItem(_ item: URL, to target: URL, replacing: Bool = false, progress: FileProgress? = nil) throws {
         let manager = FileManager.default
         let passing = passingName(in: target.deletingLastPathComponent())
         let problem = renamePath(item.path, passing.path)
         if problem != 0 {
             if problem == EXDEV {
-                try copyItem(item, to: target, replacing: replacing)
+                try copyItem(item, to: target, replacing: replacing, progress: progress)
                 do {
                     try manager.removeItem(at: item)
                 } catch {
@@ -188,49 +201,118 @@ extension FileOperations {
         }
     }
 
+    /// Tells how much there is to copy of some items.
+    private static func expectCopies(of items: [URL], _ progress: FileProgress?) throws {
+        guard let progress else { return }
+        progress.expect(items: items.count)
+        for item in items { progress.expect(bytes: try TreeCopy.size(of: item, progress: progress)) }
+    }
+
+    /// Tells how much there is to copy for moving some items: of those that
+    /// are on another disk, all they hold.
+    static func expectMoves(of items: [URL], to folder: URL, _ progress: FileProgress?) throws {
+        guard let progress else { return }
+        progress.expect(items: items.count)
+        for item in items where TreeCopy.isElsewhere(item, than: folder) {
+            progress.expect(bytes: try TreeCopy.size(of: item, progress: progress))
+        }
+    }
+
+    /// What's done about each of several items on their way into a folder.
+    private struct Policies {
+
+        let policy: ConflictPolicy
+
+        let choices: [URL: ConflictPolicy]
+
+        /// The names that came in with the items, which the rest of them
+        /// don't replace: two may have the same one.
+        private var arrived: Set<String> = []
+
+        init(_ policy: ConflictPolicy, _ choices: [URL: ConflictPolicy]) {
+            self.policy = policy
+            self.choices = choices
+        }
+
+        func policy(for item: URL) -> ConflictPolicy {
+            let policy = choices[item] ?? policy
+            return policy == .replace && arrived.contains(item.lastPathComponent.lowercased()) ? .keepBoth : policy
+        }
+
+        mutating func add(_ target: URL) {
+            arrived.insert(target.lastPathComponent.lowercased())
+        }
+    }
+
     /// Copies items into a folder, folders with all they hold.
     ///
+    /// - Parameters:
+    ///   - policy: What to do about an item whose name is taken.
+    ///   - choices: What to do instead about some of the items.
     /// - Returns: What was copied, without the items that were skipped.
     /// - Throws: A `PartialChange` if some had been copied.
     @discardableResult
-    public static func copy(_ items: [URL], to folder: URL, policy: ConflictPolicy = .keepBoth) throws -> [Transfer] {
+    public static func copy(
+        _ items: [URL], to folder: URL, policy: ConflictPolicy = .keepBoth, choices: [URL: ConflictPolicy] = [:],
+        progress: FileProgress? = nil
+    ) throws -> [Transfer] {
         try checkNoneHolds(folder, items)
-        return try each(items, as: { .created($0.map(\.destination)) }) { item in
-            let sameFolder = item.deletingLastPathComponent().standardizedFileURL.path == folder.standardizedFileURL.path
+        var policies = Policies(policy, choices)
+        try expectCopies(of: items.filter { !isSkipped($0, in: folder, policies.policy(for: $0)) }, progress)
+        return try each(items, as: { .created($0.map(\.destination)) }, progress: progress) { item in
+            let sameFolder = isItem(item, in: folder)
             // Replacing an item with itself would only delete it.
-            guard let target = try destination(for: item, in: folder, policy: sameFolder ? .keepBoth : policy) else {
-                return nil
-            }
-            try copyItem(item, to: target, replacing: policy == .replace && !sameFolder)
+            let policy = sameFolder ? .keepBoth : policies.policy(for: item)
+            guard let target = try destination(for: item, in: folder, policy: policy) else { return nil }
+            progress?.begin(item.lastPathComponent)
+            try copyItem(item, to: target, replacing: policy == .replace, progress: progress)
+            policies.add(target)
             return Transfer(source: item, destination: target)
         }
     }
 
+    /// Whether an item is to be left where it is, which is no work.
+    private static func isSkipped(_ item: URL, in folder: URL, _ policy: ConflictPolicy) -> Bool {
+        policy == .skip && !conflicts(of: [item], in: folder).isEmpty
+    }
+
     /// Moves items into a folder.
     ///
+    /// - Parameters:
+    ///   - policy: What to do about an item whose name is taken.
+    ///   - choices: What to do instead about some of the items.
     /// - Returns: What was moved, without the items that were skipped or
     ///   were in the folder already.
     /// - Throws: A `PartialChange` if some had been moved.
     @discardableResult
-    public static func move(_ items: [URL], to folder: URL, policy: ConflictPolicy = .keepBoth) throws -> [Transfer] {
+    public static func move(
+        _ items: [URL], to folder: URL, policy: ConflictPolicy = .keepBoth, choices: [URL: ConflictPolicy] = [:],
+        progress: FileProgress? = nil
+    ) throws -> [Transfer] {
         try checkNoneHolds(folder, items)
-        return try each(items, as: { .moved($0) }) { item in
-            guard item.deletingLastPathComponent().standardizedFileURL != folder.standardizedFileURL else {
-                return nil
-            }
-            guard let target = try destination(for: item, in: folder, policy: policy) else {
-                return nil
-            }
-            try moveItem(item, to: target, replacing: policy == .replace)
+        var policies = Policies(policy, choices)
+        try expectMoves(of: items.filter { !isSkipped($0, in: folder, policies.policy(for: $0)) }, to: folder, progress)
+        return try each(items, as: { .moved($0) }, progress: progress) { item in
+            guard !isItem(item, in: folder) else { return nil }
+            let policy = policies.policy(for: item)
+            guard let target = try destination(for: item, in: folder, policy: policy) else { return nil }
+            progress?.begin(item.lastPathComponent)
+            try moveItem(item, to: target, replacing: policy == .replace, progress: progress)
+            policies.add(target)
             return Transfer(source: item, destination: target)
         }
     }
 
     /// Copies items beside themselves.
     @discardableResult
-    public static func duplicate(_ items: [URL]) throws -> [Transfer] {
-        try each(items, as: { .created($0.map(\.destination)) }) { item in
-            try copy([item], to: item.deletingLastPathComponent()).first
+    public static func duplicate(_ items: [URL], progress: FileProgress? = nil) throws -> [Transfer] {
+        try expectCopies(of: items, progress)
+        return try each(items, as: { .created($0.map(\.destination)) }, progress: progress) { item in
+            let folder = item.deletingLastPathComponent()
+            guard let target = try destination(for: item, in: folder, policy: .keepBoth) else { return nil }
+            progress?.begin(item.lastPathComponent)
+            try copyItem(item, to: target, replacing: false, progress: progress)
+            return Transfer(source: item, destination: target)
         }
     }
 
@@ -269,10 +351,15 @@ extension FileOperations {
         return url
     }
 
-    /// Deletes items for good, folders with all they hold.
-    public static func deletePermanently(_ items: [URL]) throws {
+    /// Deletes items for good, folders with all they hold. Asked to stop,
+    /// it does so between two of them.
+    public static func deletePermanently(_ items: [URL], progress: FileProgress? = nil) throws {
+        progress?.expect(items: items.count)
         for item in items {
+            try progress?.check()
+            progress?.begin(item.lastPathComponent)
             try FileManager.default.removeItem(at: item)
+            progress?.finishItem()
         }
     }
 

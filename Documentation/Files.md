@@ -88,14 +88,14 @@ What the file manager does beside what GNOME Files does, feature by feature. The
 | Rename several: template with numbers | Done | Tests only |
 | Rename several: find and replace | Done | Tests only |
 | Cut, copy, paste | Done, within the app | Copy and paste on iOS |
-| Duplicate | Done | Not by hand |
+| Duplicate | Done | Linux |
 | Make a link | Done | Not by hand |
 | Compress | Done, to `.tar.gz` with the system's `tar` | Tests on Linux |
 | Extract | Done for tar archives and zip, with `tar` and `unzip` | Tests on Linux |
-| Undo and redo | Done for create, rename, move, trash and restore | Menu seen on iOS; not used |
+| Undo and redo | Done for create, rename, move, trash and restore | Copies, on Linux |
 | Delete for good, after asking | Done | Not by hand |
-| Name conflicts when copying | Partly: both are kept, the newcomer numbered. Replace and skip exist in `FilesCore` with no dialog to choose them | |
-| Progress, pause and cancel | Partly: none. A copy or move appears under its name only when it's whole, and when one of several fails, those before it stay done and can be undone. Operations run to the end on the main thread, so a large copy freezes the window | |
+| Name conflicts when copying | Done: before anything is pasted, each item whose name is taken is asked about, or all at once: keep both, skip or replace. A folder is replaced whole; merging two is missing | Linux, in a virtual X11 screen |
+| Progress, pause and cancel | Done but for pausing: see [Changes in the background](#changes-in-the-background) | Linux, in a virtual X11 screen |
 | Clipboard shared with other apps | Missing: Cacao's clipboard carries text | |
 | Drag and drop | Missing: Cacao's is within a window | |
 | Open with another program | Done on Linux: the apps whose desktop entries have the file's type, and Always Use It to make one the usual | Not by hand |
@@ -116,6 +116,17 @@ What the file manager does beside what GNOME Files does, feature by feature. The
 | Ctrl+H | Show hidden files, or hide them |
 
 Cacao doesn't pass on the function keys yet, so F2 doesn't rename.
+
+### Changes in the background
+
+Copying, moving, duplicating, compressing, extracting, trashing, restoring, deleting and undoing run on threads of their own (`FilesCore/BackgroundWork.swift`), and one that takes longer than a moment shows at the bottom of the window, with how much is copied and a Stop button.
+
+- **Whole or not at all.** A copy, an archive or an unpacked folder has a hidden name, `.….partial`, until it's whole. Stopped or failed, it's deleted, and what it was to replace is still there. Items finished before that stay, and can be undone.
+- **To another disk**, a move is a copy, and the original is deleted only once that is whole.
+- **What a copy keeps**: permissions, dates, extended attributes and links. Contents are shared with the original where the disk does that, as Btrfs, XFS and APFS do.
+- **Stopping** happens inside a file being copied, but between two items being deleted. An undo that's stopped leaves the rest to undo.
+- **Closing the window** doesn't stop a change: the program ends once it's done. Ending the session does, and may leave a `.partial` behind.
+- **No progress to tell**: archives show only that they're being worked on.
 
 ## Trash
 
@@ -224,6 +235,5 @@ State on 2026-12-13: written, and tried in a headless Cacao session with `files 
 
 ## What it would take to close the gaps
 
-1. **Operations off the main thread**, with progress, cancel and the conflict dialog. This is the largest gap in daily use.
-2. **Cacao work**: drag and drop between windows, a file clipboard, the function keys, and decoding more kinds of pictures, for thumbnails Files can make itself.
-3. **Recent files**: small, with no dependencies.
+1. **Cacao work**: drag and drop between windows, a file clipboard, the function keys, and decoding more kinds of pictures, for thumbnails Files can make itself.
+2. **Recent files**: small, with no dependencies.

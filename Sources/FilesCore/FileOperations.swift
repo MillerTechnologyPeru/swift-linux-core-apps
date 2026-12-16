@@ -70,18 +70,22 @@ public enum FileOperations {
     /// - Returns: The change, for undoing.
     /// - Throws: A `PartialChange` if some had been trashed.
     @discardableResult
-    public static func moveToTrash(_ items: [URL]) throws -> FileChange {
+    public static func moveToTrash(_ items: [URL], progress: FileProgress? = nil) throws -> FileChange {
         #if os(macOS)
+        progress?.expect(items: items.count)
         // Undone as a move back: the system's trash has no records to read.
-        return .moved(try each(items, as: { .moved($0) }) { item in
+        return .moved(try each(items, as: { .moved($0) }, progress: progress) { item in
             var trashed: NSURL?
+            progress?.begin(item.lastPathComponent)
             try FileManager.default.trashItem(at: item, resultingItemURL: &trashed)
             return (trashed as URL?).map { Transfer(source: item, destination: $0) }
         })
         #else
         let trash = Trash.home()
-        return .trashed(try each(items, as: { .trashed($0, trash) }) { item in
-            Transfer(source: item, destination: try trash.trash(item))
+        try expectMoves(of: items, to: trash.files, progress)
+        return .trashed(try each(items, as: { .trashed($0, trash) }, progress: progress) { item in
+            progress?.begin(item.lastPathComponent)
+            return Transfer(source: item, destination: try trash.trash(item, progress: progress))
         }, trash)
         #endif
     }

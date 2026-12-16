@@ -45,13 +45,24 @@ final class FilesModel: ObservableObject {
 
     @Published var clipboard: Clipboard?
 
+    /// What's to be pasted where some names are taken, while that's asked
+    /// about.
+    @Published var pending: PendingTransfer?
+
     @Published var undoStack = UndoStack()
+
+    /// Whether a change is being undone or redone. Another waits for it, as
+    /// they go in order.
+    @Published private(set) var isReverting = false
 
     /// What went wrong with the last change, shown until dismissed.
     @Published var failure: String?
 
     /// Counts the changes made, so listings are read again.
     @Published var changes = 0
+
+    /// The changes being made in the background.
+    let jobs = FileJobs()
 
     let bookmarks = Bookmarks.user()
 
@@ -102,23 +113,62 @@ final class FilesModel: ObservableObject {
         #endif
     }
 
-    /// Makes a change, remembering it for undoing and showing why if it
-    /// can't be made. One that stops part way is remembered as far as it
-    /// got.
+    /// Makes a change that takes no time, remembering it for undoing and
+    /// showing why if it can't be made.
     func perform(_ body: () throws -> FileChange?) {
-        do {
-            if let change = try body() {
-                undoStack.record(change)
-                follow(change)
+        finish(Result(catching: body))
+    }
+
+    /// Makes a change that may take long, in the background. It's shown
+    /// with a button to stop it, and goes on if the window is closed.
+    ///
+    /// - Parameter done: Called after it with whether all of it was made.
+    private func start(
+        _ title: String, done: ((Bool) -> Void)? = nil, _ body: @escaping @Sendable (FileProgress) throws -> FileChange?
+    ) {
+        Task {
+            do {
+                finish(.success(try await jobs.run(title, body)))
+                done?(true)
+            } catch {
+                finish(.failure(error))
+                done?(false)
             }
-        } catch let partial as PartialChange {
-            undoStack.record(partial.change)
-            follow(partial.change)
-            failure = partial.localizedDescription
-        } catch {
-            failure = error.localizedDescription
+        }
+    }
+
+    /// Remembers what came of a change. One that stopped part way is
+    /// remembered as far as it got.
+    private func finish(_ result: Result<FileChange?, any Error>) {
+        switch result {
+        case let .success(change):
+            if let change { record(change) }
+        case let .failure(error):
+            if let partial = error as? PartialChange {
+                record(partial.change)
+                show(partial.reason)
+            } else {
+                show(error)
+            }
         }
         changes += 1
+    }
+
+    private func record(_ change: FileChange) {
+        undoStack.record(change)
+        follow(change)
+    }
+
+    /// Shows why a change wasn't made, after any reason shown already.
+    private func show(_ error: any Error) {
+        // Whoever stopped it knows.
+        guard !(error is CancellationError) else { return }
+        failure = [failure, error.localizedDescription].compactMap { $0 }.joined(separator: "\n")
+    }
+
+    /// What some items are called in what's being done with them.
+    private static func describe(_ items: [URL]) -> String {
+        items.count == 1 ? "“\(items[0].lastPathComponent)”" : "\(items.count) items"
     }
 
     /// Makes a change that can't be undone.
@@ -138,18 +188,32 @@ final class FilesModel: ObservableObject {
         }
     }
 
+    /// What undoing would take back, when it can.
+    var undoName: String? { isReverting ? nil : undoStack.undoName }
+
+    var redoName: String? { isReverting ? nil : undoStack.redoName }
+
     func undo() {
-        let count = undoStack.undone.count
-        do { try undoStack.undo() } catch { failure = error.localizedDescription }
-        if undoStack.undone.count > count, let change = undoStack.undone.last { follow(change) }
-        changes += 1
+        guard let name = undoName, let reversal = undoStack.beginUndo() else { return }
+        revert(reversal, "Undoing \(name)")
     }
 
     func redo() {
-        let count = undoStack.done.count
-        do { try undoStack.redo() } catch { failure = error.localizedDescription }
-        if undoStack.done.count > count, let change = undoStack.done.last { follow(change) }
-        changes += 1
+        guard let name = redoName, let reversal = undoStack.beginRedo() else { return }
+        revert(reversal, "Redoing \(name)")
+    }
+
+    private func revert(_ reversal: UndoStack.Reversal, _ title: String) {
+        isReverting = true
+        Task {
+            if let outcome = try? await jobs.run(title, { reversal.run(progress: $0) }) {
+                undoStack.finish(reversal, outcome)
+                if let reverted = outcome.reverted { follow(reverted) }
+                if let problem = outcome.problem { show(problem) }
+            }
+            isReverting = false
+            changes += 1
+        }
     }
 
     // MARK: Changes
@@ -174,15 +238,42 @@ final class FilesModel: ObservableObject {
     }
 
     func trash(_ items: [URL]) {
-        perform { try FileOperations.moveToTrash(items) }
+        start("Moving \(Self.describe(items)) to the Trash") { try FileOperations.moveToTrash(items, progress: $0) }
     }
 
     func deletePermanently(_ items: [URL]) {
-        attempt { try FileOperations.deletePermanently(items) }
+        start("Deleting \(Self.describe(items))") {
+            try FileOperations.deletePermanently(items, progress: $0)
+            return nil
+        }
+    }
+
+    /// Puts trashed items back where they were.
+    func restore(_ items: [Trash.Item], from trash: Trash) {
+        start("Restoring \(Self.describe(items.map(\.originalURL)))") {
+            .restored(try trash.restore(items, progress: $0), trash)
+        }
+    }
+
+    /// Deletes a trashed item for good.
+    func delete(_ item: Trash.Item, from trash: Trash) {
+        start("Deleting \(Self.describe([item.originalURL]))") { _ in
+            try trash.delete(item)
+            return nil
+        }
+    }
+
+    func empty(_ trash: Trash) {
+        start("Emptying the Trash") {
+            try trash.empty(progress: $0)
+            return nil
+        }
     }
 
     func duplicate(_ items: [URL]) {
-        perform { .created(try FileOperations.duplicate(items).map(\.destination)) }
+        start("Duplicating \(Self.describe(items))") {
+            .created(try FileOperations.duplicate(items, progress: $0).map(\.destination))
+        }
     }
 
     func link(_ items: [URL], in folder: URL) {
@@ -190,11 +281,11 @@ final class FilesModel: ObservableObject {
     }
 
     func compress(_ items: [URL]) {
-        perform { .created([try Archive.compress(items)]) }
+        start("Compressing \(Self.describe(items))") { .created([try Archive.compress(items, progress: $0)]) }
     }
 
     func extract(_ archive: URL) {
-        perform { .created([try Archive.extract(archive)]) }
+        start("Extracting \(Self.describe([archive]))") { .created([try Archive.extract(archive, progress: $0)]) }
     }
 
     func copy(_ items: [URL]) {
@@ -205,23 +296,36 @@ final class FilesModel: ObservableObject {
         clipboard = Clipboard(items: items, isCut: true)
     }
 
-    /// Puts what's on the clipboard into a folder. Items that were cut are
-    /// moved, and leave the clipboard; any that couldn't be stay on it.
+    /// Puts what's on the clipboard into a folder, asking first about items
+    /// whose names are taken there.
     func paste(into folder: URL) {
-        guard let clipboard else { return }
-        var failed = true
-        perform {
-            if clipboard.isCut {
-                defer {
-                    let left = clipboard.items.filter { FileManager.default.fileExists(atPath: $0.path) }
-                    self.clipboard = failed && !left.isEmpty ? Clipboard(items: left, isCut: true) : nil
-                }
-                let moved = try FileOperations.move(clipboard.items, to: folder)
-                failed = false
-                return .moved(moved)
-            }
-            return .created(try FileOperations.copy(clipboard.items, to: folder).map(\.destination))
+        guard let clipboard, pending == nil else { return }
+        let transfer = PendingTransfer(clipboard.items, to: folder, isMove: clipboard.isCut)
+        if transfer.conflicts.isEmpty { start(transfer) } else { pending = transfer }
+    }
+
+    /// Takes the answer about the item being asked about, or about all that
+    /// are left, and starts once there are none.
+    func answer(_ policy: ConflictPolicy, about item: URL, forAll: Bool) {
+        guard var transfer = pending, transfer.conflicts.first == item else { return }
+        transfer.answer(policy, forAll: forAll)
+        if transfer.conflicts.isEmpty {
+            pending = nil
+            start(transfer)
+        } else {
+            pending = transfer
         }
+    }
+
+    /// Items that were cut leave the clipboard as they're moved; any that
+    /// couldn't be come back to it, unless something else was put there.
+    private func start(_ transfer: PendingTransfer) {
+        if transfer.isMove { clipboard = nil }
+        start("\(transfer.isMove ? "Moving" : "Copying") \(Self.describe(transfer.items))", done: { isDone in
+            guard transfer.isMove, !isDone, self.clipboard == nil else { return }
+            let left = transfer.items.filter { FileManager.default.fileExists(atPath: $0.path) }
+            if !left.isEmpty { self.clipboard = Clipboard(items: left, isCut: true) }
+        }) { try transfer.run(progress: $0) }
     }
 
     func open(_ file: URL) {
