@@ -56,6 +56,12 @@ public struct Stopwatch: Hashable, Codable, Sendable {
         lapStart = now
     }
 
+    /// Goes by another clock, which is ahead of the last by some seconds:
+    /// a steady clock starts over with the computer.
+    public mutating func move(by seconds: Double) {
+        startedAt = startedAt.map { $0 + seconds }
+    }
+
     public mutating func reset() {
         self = Stopwatch()
     }
