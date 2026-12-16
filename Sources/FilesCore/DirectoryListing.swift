@@ -6,7 +6,7 @@
 import Foundation
 
 /// How a folder's items are ordered. Folders always come first.
-public enum FileSort: String, Hashable, Sendable, CaseIterable {
+public enum FileSort: String, Hashable, Codable, Sendable, CaseIterable {
     /// By name, as a person would order them: "File 2" before "File 10".
     case name
     /// Newest first.
@@ -18,7 +18,7 @@ public enum FileSort: String, Hashable, Sendable, CaseIterable {
 }
 
 /// How a folder is listed.
-public struct ListingOptions: Hashable, Sendable {
+public struct ListingOptions: Hashable, Codable, Sendable {
 
     public var sort: FileSort
 
