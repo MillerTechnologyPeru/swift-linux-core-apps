@@ -19,6 +19,11 @@ public enum ShortcutAction: String, CaseIterable, Hashable, Sendable, Identifiab
     case logOut = "log-out"
     case logOutNow = "log-out-now"
     case forceQuit = "force-quit"
+    case screenshot
+    case screenshotScreen = "screenshot-screen"
+    case screenshotScreenToClipboard = "screenshot-screen-to-clipboard"
+    case screenshotArea = "screenshot-area"
+    case screenshotAreaToClipboard = "screenshot-area-to-clipboard"
 
     public var id: String { rawValue }
 
@@ -37,6 +42,11 @@ public enum ShortcutAction: String, CaseIterable, Hashable, Sendable, Identifiab
         case .logOut: "Log Out…"
         case .logOutNow: "Log Out without Asking"
         case .forceQuit: "Force Quit…"
+        case .screenshot: "Screenshot Toolbar"
+        case .screenshotScreen: "Save a Picture of the Screen"
+        case .screenshotScreenToClipboard: "Copy a Picture of the Screen"
+        case .screenshotArea: "Save a Picture of an Area"
+        case .screenshotAreaToClipboard: "Copy a Picture of an Area"
         }
     }
 
@@ -45,6 +55,10 @@ public enum ShortcutAction: String, CaseIterable, Hashable, Sendable, Identifiab
         ("Spaces", [.previousSpace, .nextSpace, .moveToPreviousSpace, .moveToNextSpace]),
         ("Keyboard", [.nextKeyboardLayout]),
         ("System", [.lockScreen, .logOut, .logOutNow, .forceQuit]),
+        ("Screenshots", [
+            .screenshot, .screenshotScreen, .screenshotScreenToClipboard,
+            .screenshotArea, .screenshotAreaToClipboard,
+        ]),
     ]
 }
 
@@ -77,6 +91,7 @@ public struct ShortcutKeys: Hashable, Sendable {
         "comma": "Comma", "period": "Period", "slash": "Slash", "backslash": "Backslash",
         "semicolon": "Semicolon", "apostrophe": "Quote", "grave": "Backtick",
         "bracketleft": "Left Bracket", "bracketright": "Right Bracket",
+        "Print": "Print Screen",
     ]
 }
 
