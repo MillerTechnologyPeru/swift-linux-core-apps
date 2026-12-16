@@ -65,7 +65,7 @@ public struct Trash: Hashable, Sendable {
     ///
     /// - Returns: Where the item is now.
     @discardableResult
-    public func trash(_ item: URL, at date: Date = Date(), calendar: Calendar = .current) throws -> URL {
+    public func trash(_ item: URL, at date: Date = Date(), calendar: Calendar = .current, progress: FileProgress? = nil) throws -> URL {
         let manager = FileManager.default
         try manager.createDirectory(at: files, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try manager.createDirectory(at: info, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -86,7 +86,7 @@ public struct Trash: Hashable, Sendable {
             }
             let destination = files.appendingPathComponent(name)
             do {
-                try FileOperations.moveItem(item, to: destination)
+                try FileOperations.moveItem(item, to: destination, progress: progress)
             } catch {
                 // An item from another disk may be here and there both:
                 // then it keeps its record, to be found by.
@@ -122,13 +122,14 @@ public struct Trash: Hashable, Sendable {
     ///
     /// - Returns: Where the item is now.
     @discardableResult
-    public func restore(_ item: Item) throws -> URL {
+    public func restore(_ item: Item, progress: FileProgress? = nil) throws -> URL {
         let manager = FileManager.default
         guard !FileOperations.isTaken(item.originalURL) else {
             throw FileOperations.Failure.nameTaken(item.originalURL.lastPathComponent)
         }
         try manager.createDirectory(at: item.originalURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileOperations.moveItem(item.url, to: item.originalURL)
+        progress?.begin(item.originalURL.lastPathComponent)
+        try FileOperations.moveItem(item.url, to: item.originalURL, progress: progress)
         try? manager.removeItem(at: recordURL(of: item))
         return item.originalURL
     }
@@ -138,8 +139,11 @@ public struct Trash: Hashable, Sendable {
     /// - Returns: Where the items are now.
     /// - Throws: A `PartialChange` if some had been put back.
     @discardableResult
-    public func restore(_ items: [Item]) throws -> [URL] {
-        try FileOperations.each(items, as: { .restored($0, self) }) { try restore($0) }
+    public func restore(_ items: [Item], progress: FileProgress? = nil) throws -> [URL] {
+        for item in items {
+            try FileOperations.expectMoves(of: [item.url], to: item.originalURL.deletingLastPathComponent(), progress)
+        }
+        return try FileOperations.each(items, as: { .restored($0, self) }, progress: progress) { try restore($0, progress: progress) }
     }
 
     /// Deletes a trashed item, for good.
@@ -149,13 +153,22 @@ public struct Trash: Hashable, Sendable {
     }
 
     /// Deletes everything in the trash, for good. What can't be deleted
-    /// stays, with its record, and the rest goes.
-    public func empty() throws {
+    /// stays, with its record, and the rest goes. Asked to stop, it does so
+    /// between two items, and the rest of them stay.
+    public func empty(progress: FileProgress? = nil) throws {
         let manager = FileManager.default
         var problem: (any Error)?
-        for url in (try? manager.contentsOfDirectory(at: files, includingPropertiesForKeys: nil)) ?? [] {
+        let urls = (try? manager.contentsOfDirectory(at: files, includingPropertiesForKeys: nil)) ?? []
+        progress?.expect(items: urls.count)
+        for url in urls {
             do {
+                try progress?.check()
+                progress?.begin(url.lastPathComponent)
                 try manager.removeItem(at: url)
+                progress?.finishItem()
+            } catch is CancellationError {
+                problem = CancellationError()
+                break
             } catch {
                 problem = problem ?? error
             }
