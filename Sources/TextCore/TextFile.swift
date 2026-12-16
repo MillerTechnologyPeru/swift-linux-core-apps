@@ -121,6 +121,15 @@ public struct TextFile: Hashable, Sendable {
         self.text = Self.normalized(text)
     }
 
+    /// Whether a file that starts with some bytes is text, as far as they
+    /// tell: they're UTF-8, but for a character cut short at their end, or
+    /// marked as UTF-16.
+    public static func looksLikeText(_ start: [UInt8]) -> Bool {
+        if start.starts(with: [0xFF, 0xFE]) || start.starts(with: [0xFE, 0xFF]) { return true }
+        guard !start.contains(0) else { return false }
+        return (0...min(3, start.count)).contains { utf8(start.dropLast($0)) != nil }
+    }
+
     /// Bytes as UTF-8, or `nil` if they aren't.
     static func utf8(_ bytes: ArraySlice<UInt8>) -> String? {
         var decoder = UTF8()
