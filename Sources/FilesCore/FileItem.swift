@@ -28,7 +28,11 @@ public enum FileKind: String, Hashable, Sendable {
             self = .audio
         case "mp4", "m4v", "mov", "mkv", "webm", "avi":
             self = .video
-        case "txt", "md", "json", "xml", "yaml", "yml", "toml", "csv", "log", "swift", "c", "h", "py", "sh", "html", "css", "js":
+        case "txt", "md", "markdown", "rst", "tex", "log", "csv", "tsv", "srt", "vtt", "diff", "patch",
+             "json", "xml", "yaml", "yml", "toml", "ini", "conf", "cfg", "properties", "plist", "desktop", "service", "env",
+             "swift", "c", "h", "m", "mm", "cc", "cpp", "cxx", "hh", "hpp", "rs", "go", "java", "kt", "kts", "cs", "gradle", "cmake",
+             "py", "rb", "pl", "php", "lua", "r", "sql", "sh", "bash", "zsh", "fish", "ps1", "bat",
+             "html", "htm", "css", "scss", "less", "js", "mjs", "jsx", "tsx", "vue":
             self = .text
         case "zip", "tar", "gz", "xz", "bz2", "zst", "7z":
             self = .archive
