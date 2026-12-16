@@ -44,7 +44,7 @@ public final class PowerClient: Sendable {
         )
         var state = Self.state(battery: battery ?? [:], profiles: profiles ?? [:])
         if state.battery != nil {
-            state.chargeLimit = await chargeLimit()
+            (state.chargeLimit, state.batteryHealth) = await batteries()
         }
         let sleeps = try? await connection.callMethod(
             destination: SystemBus.loginName,
@@ -63,30 +63,46 @@ public final class PowerClient: Sendable {
         return state
     }
 
-    /// The limit of the first battery that has one.
-    private func chargeLimit() async -> ChargeLimit? {
+    /// The limit and the wear of the first battery that has each.
+    private func batteries() async -> (limit: ChargeLimit?, health: BatteryHealth?) {
         let devices = try? await connection.callMethod(
             destination: SystemBus.batteryName,
             path: SystemBus.powerPath,
             interface: SystemBus.powerInterface,
             method: DBusMember(rawValue: "EnumerateDevices")!
         )
+        var found: (limit: ChargeLimit?, health: BatteryHealth?)
         for path in SystemBusConnection.paths(devices?.first) {
             guard let device = try? await connection.getAllProperties(
                 destination: SystemBus.batteryName, path: path, interface: SystemBus.batteryInterface
-            ), device["ChargeThresholdSupported"] == .boolean(true) else { continue }
-            func percentage(_ name: String) -> UInt32 {
-                guard case let .uint32(value)? = device[name] else { return 0 }
-                return value
-            }
-            return ChargeLimit(
-                battery: path.rawValue,
-                isOn: device["ChargeThresholdEnabled"] == .boolean(true),
-                start: percentage("ChargeStartThreshold"),
-                end: percentage("ChargeEndThreshold")
-            )
+            ) else { continue }
+            found.limit = found.limit ?? Self.limit(of: device, at: path.rawValue)
+            found.health = found.health ?? Self.health(of: device)
         }
-        return nil
+        return found
+    }
+
+    static func limit(of device: [String: DBusMessageArgument], at path: String) -> ChargeLimit? {
+        guard device["ChargeThresholdSupported"] == .boolean(true) else { return nil }
+        func percentage(_ name: String) -> UInt32 {
+            guard case let .uint32(value)? = device[name] else { return 0 }
+            return value
+        }
+        return ChargeLimit(
+            battery: path,
+            isOn: device["ChargeThresholdEnabled"] == .boolean(true),
+            start: percentage("ChargeStartThreshold"),
+            end: percentage("ChargeEndThreshold")
+        )
+    }
+
+    /// The wear of one of the computer's batteries, and not of a mouse's.
+    static func health(of device: [String: DBusMessageArgument]) -> BatteryHealth? {
+        guard device["Type"] == .uint32(2), device["PowerSupply"] == .boolean(true),
+              case let .double(capacity)? = device["Capacity"] else { return nil }
+        var cycles: Int?
+        if case let .int32(count)? = device["ChargeCycles"] { cycles = Int(count) }
+        return BatteryHealth(capacity: capacity, cycles: cycles)
     }
 
     /// Keeps a battery from charging all the way, or no longer.
