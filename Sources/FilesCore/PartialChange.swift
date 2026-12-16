@@ -26,8 +26,8 @@ extension PartialChange: LocalizedError {
 
 extension FileOperations {
 
-    /// Does something to each of several items. A failure after the first
-    /// is thrown with what was done before it.
+    /// Does something to each of several items, until it's asked to stop. A
+    /// failure after the first is thrown with what was done before it.
     ///
     /// - Parameters:
     ///   - change: What the results amount to.
@@ -35,12 +35,15 @@ extension FileOperations {
     static func each<Item, Result>(
         _ items: [Item],
         as change: ([Result]) -> FileChange,
+        progress: FileProgress? = nil,
         _ body: (Item) throws -> Result?
     ) throws -> [Result] {
         var done: [Result] = []
         for item in items {
             do {
+                try progress?.check()
                 if let result = try body(item) { done.append(result) }
+                progress?.finishItem()
             } catch {
                 guard !done.isEmpty else { throw error }
                 throw PartialChange(change(done), reason: error)
