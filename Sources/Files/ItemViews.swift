@@ -123,6 +123,8 @@ struct NameView: View {
 
     @State private var name: String
 
+    @FocusState private var isNaming: Bool
+
     init(title: String, name: String, confirm: String, allowsAnyText: Bool = false, footer: String? = nil, done: @escaping (String?) -> Void) {
         self.title = title
         self.confirm = confirm
@@ -142,6 +144,8 @@ struct NameView: View {
             Form {
                 Section {
                     TextField("Name", text: $name)
+                        .focused($isNaming)
+                        .onAppear { isNaming = true }
                         .onSubmit(submit)
                 } footer: {
                     if let problem, problem != .empty {
