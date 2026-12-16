@@ -299,3 +299,19 @@ private func ascii(_ text: String) -> [UInt8] { Array(text.utf8) }
         #expect(DocumentName.problem(with: String(repeating: "a", count: 256)) != nil)
     }
 }
+
+@Suite struct TextStartTests {
+
+    @Test func textIsKnownByHowItStarts() {
+        #expect(TextFile.looksLikeText(Array("all: build\n".utf8)))
+        #expect(TextFile.looksLikeText([]))
+        // A letter of two bytes with the second left out.
+        #expect(TextFile.looksLikeText(Array("caf\u{E9}".utf8.dropLast())))
+        #expect(TextFile.looksLikeText([0xFF, 0xFE, 0x61, 0x00]))
+    }
+
+    @Test func programsAndPicturesAreNot() {
+        #expect(!TextFile.looksLikeText([0x7F, 0x45, 0x4C, 0x46, 2, 1, 1, 0]))
+        #expect(!TextFile.looksLikeText([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+    }
+}
