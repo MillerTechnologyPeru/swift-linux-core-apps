@@ -64,6 +64,12 @@ public struct CountdownTimer: Hashable, Codable, Sendable {
         set(duration)
     }
 
+    /// Goes by another clock, which is ahead of the last by some seconds:
+    /// a steady clock starts over with the computer.
+    public mutating func move(by seconds: Double) {
+        startedAt = startedAt.map { $0 + seconds }
+    }
+
     /// Adds time to it, as "+1 minute" does.
     public mutating func add(_ seconds: Double, at time: Double) {
         remainingAtStart = remaining(at: time) + seconds
