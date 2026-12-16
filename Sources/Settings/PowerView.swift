@@ -141,6 +141,21 @@ struct PowerView: View {
                     }
                     .frame(minHeight: Metrics.minimumTarget)
                     .accessibilityIdentifier("battery")
+                    if let health = state.batteryHealth {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Battery Health")
+                                Text(health.detail)
+                                    .font(.footnote)
+                                    .foregroundStyle(Color.secondary)
+                            }
+                            Spacer(minLength: 0)
+                            Text(health.title)
+                                .foregroundStyle(Color.secondary)
+                        }
+                        .frame(minHeight: Metrics.minimumTarget)
+                        .accessibilityIdentifier("battery-health")
+                    }
                     if hasOptions {
                         Toggle("Percentage in the Menu Bar", isOn: settings.binding(.showsBatteryPercentage, default: false))
                             .frame(minHeight: Metrics.minimumTarget)
