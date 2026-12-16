@@ -117,6 +117,43 @@ import Testing
         // Of the left side, when there is one.
         #expect(display("200+10%") == "20")
         #expect(display("200+10%=") == "220")
+        #expect(display("200-10%=") == "180")
+    }
+
+    @Test func aPercentageMultipliesAndDividesAsItself() {
+        #expect(display("200*10%=") == "20")
+        #expect(display("200/50%=") == "400")
+    }
+
+    @Test func aPercentageIsTheRightSideOfTheNextOperator() {
+        #expect(display("200+10%+") == "220")
+        #expect(display("200+10%+5=") == "225")
+        // A number typed instead takes its place.
+        #expect(display("200+10%5=") == "205")
+    }
+
+    @Test func aClearedEntryLeavesTheLeftSide() {
+        var calculator = pressing("2+3")
+        calculator.press(.clear)
+        calculator.press(.operation(.multiply))
+        #expect(calculator.display == "2")
+        calculator.press(.digit(4))
+        calculator.press(.equals)
+        #expect(calculator.display == "8")
+    }
+
+    @Test func aPercentageTooLargeIsAnError() {
+        #expect(display("999999999999+999999999999%") == "Error")
+        #expect(display("999999999999*999999999999%=") == "Error")
+    }
+
+    @Test func onlyTheDigitsThatAreSureAreShown() {
+        #expect(display("12345678.1") == "12345678.1")
+        #expect(display("12345678.1+0=") == "12345678.1")
+        #expect(display("2500000.1*3=") == "7500000.3")
+        #expect(display("0.1+0.2=") == "0.3")
+        #expect(display("1/3=") == "0.3333333333")
+        #expect(display("99999999999.9+0.1=") == "100000000000")
     }
 
     // MARK: Clearing and errors
