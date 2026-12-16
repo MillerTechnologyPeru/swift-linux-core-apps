@@ -138,6 +138,9 @@ public struct PowerState: Hashable, Sendable {
     /// that can't be.
     public var chargeLimit: ChargeLimit?
 
+    /// How much the battery has worn, or `nil` if it doesn't say.
+    public var batteryHealth: BatteryHealth?
+
     /// Whether the computer can sleep.
     public var canSleep = false
 
@@ -203,6 +206,35 @@ public struct ChargeLimit: Hashable, Sendable {
         let stops = (1..<100).contains(end) ? "Charging stops at \(end)%" : "Charging stops before the battery is full"
         let starts = (1..<100).contains(start) ? " and starts again below \(start)%" : ""
         return stops + starts + ", which keeps the battery good for more years."
+    }
+}
+
+/// How much a battery has worn: one holds less the more it's been charged.
+public struct BatteryHealth: Hashable, Sendable {
+
+    /// What it holds when it's full, as a percentage of when it was new.
+    public var capacity: Double
+
+    /// How many times it's been charged, all the way or in parts that add
+    /// up to it, if it counts them.
+    public var cycles: Int?
+
+    /// - Returns: `nil` for a capacity that isn't one, as of a battery that
+    ///   doesn't say.
+    public init?(capacity: Double, cycles: Int? = nil) {
+        guard capacity > 0, capacity.isFinite else { return nil }
+        self.capacity = min(capacity, 100)
+        self.cycles = cycles.flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    public var title: String {
+        "\(Int(capacity.rounded()))%"
+    }
+
+    public var detail: String {
+        let held = "It holds \(title) of what it did when it was new"
+        guard let cycles else { return held + "." }
+        return held + (cycles == 1 ? ", after 1 charge." : ", after \(cycles) charges.")
     }
 }
 
