@@ -27,10 +27,11 @@ public struct CoreTextLibrary: FontLibrary {
         }
         // The system's own, such as ".SF NS", which it offers to no one.
         .filter { !$0.family.hasPrefix(".") }
+        .describedByFiles()
     }
 
     public func faces(in file: URL) -> [FontFace] {
-        faces(in: file, location: userFonts.contains(file) ? .user : .file)
+        faces(in: file, location: userFonts.contains(file) ? .user : .file).describedByFiles()
     }
 
     /// Nothing: Core Text follows the font folders itself.
@@ -86,6 +87,7 @@ public struct CoreTextLibrary: FontLibrary {
                 slant: symbolic.contains(.traitItalic) ? .italic : .upright,
                 format: Self.format(descriptor),
                 isVariable: Self.value(descriptor, kCTFontVariationAxesAttribute) != nil,
+                isFixedWidth: symbolic.contains(.traitMonoSpace),
                 languages: Self.value(descriptor, kCTFontLanguagesAttribute) as? [String] ?? [],
                 location: location
             )
