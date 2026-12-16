@@ -27,6 +27,7 @@ option(COREAPPS_BUILD_FILES "Build Files" ON)
 option(COREAPPS_BUILD_SOFTWARE "Build Software" ON)
 option(COREAPPS_BUILD_SETTINGS "Build Settings" ON)
 option(COREAPPS_BUILD_FONT_BOOK "Build Font Book" ON)
+option(COREAPPS_BUILD_BROWSER "Build Browser, whose pages are WPE WebKit's" ON)
 set(COREAPPS_VERSION "0.1" CACHE STRING "The apps' version, in their manifests")
 set(COREAPPS_BUILD "1" CACHE STRING "The apps' build number, in their manifests")
 
@@ -115,6 +116,33 @@ if(COREAPPS_BUILD_FILES)
     DESTINATION share/dbus-1/services)
   install(FILES Data/cacao-files.portal
     DESTINATION share/xdg-desktop-portal/portals)
+endif()
+
+if(COREAPPS_BUILD_BROWSER)
+  # Web pages through PureSwift/WebKit's CacaoWebKit, which opens WPE WebKit
+  # when the program runs.
+  coreapps_add_module(AppWeb)
+  target_link_libraries(AppWeb PUBLIC AppUI CacaoWebKit)
+
+  coreapps_add_module(BrowserCore)
+
+  coreapps_add_module(Browser)
+  # Browser's views and pages belong to the main actor, as SwiftPM builds
+  # them.
+  target_compile_options(Browser PRIVATE
+    "$<$<COMPILE_LANGUAGE:Swift>:SHELL:-default-isolation MainActor>")
+  target_link_libraries(Browser PUBLIC AppUI CoreAppsUI AppWeb BrowserCore)
+
+  coreapps_add_app(
+    ID org.pureswift.browser
+    NAME Browser
+    DESCRIPTION "Browse the web"
+    ICON web-browser
+    EXECUTABLE browser
+    MODULE Browser
+    SOURCE Sources/BrowserNative/main.swift
+    CATEGORIES Network WebBrowser
+    MIMETYPES text/html x-scheme-handler/http x-scheme-handler/https)
 endif()
 
 if(COREAPPS_BUILD_SOFTWARE)
