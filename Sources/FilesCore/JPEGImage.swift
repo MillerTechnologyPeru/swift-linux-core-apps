@@ -93,6 +93,9 @@ private struct JPEGDecoder {
     private var width = 0
     private var height = 0
     private var isProgressive = false
+    /// How many of a block's coefficients are kept: all of them, or the
+    /// first, its average, which is all a reduced picture is made from.
+    private var kept = 64
     private var components: [Component] = []
     private var quantization = [[UInt16]?](repeating: nil, count: 4)
     /// For each code of 16 bits that starts with a symbol's: its length and
@@ -119,6 +122,7 @@ private struct JPEGDecoder {
     mutating func decode(isReduced: Bool) -> (width: Int, height: Int, pixels: [UInt8])? {
         guard bytes.count > 4, bytes[0] == 0xFF, bytes[1] == 0xD8 else { return nil }
         position = 2
+        kept = isReduced ? 1 : 64
         var hasScan = false
         while let marker = nextMarker() {
             if marker == 0xD9 { break }
@@ -202,7 +206,7 @@ private struct JPEGDecoder {
         for index in components.indices {
             components[index].blocksAcross = unitsAcross * components[index].h
             components[index].blocksDown = unitsDown * components[index].v
-            components[index].coefficients = [Int16](repeating: 0, count: components[index].blocksAcross * components[index].blocksDown * 64)
+            components[index].coefficients = [Int16](repeating: 0, count: components[index].blocksAcross * components[index].blocksDown * kept)
         }
         if count == 3, components.map(\.id) == [82, 71, 66] {
             isRGB = true
@@ -356,6 +360,8 @@ private struct JPEGDecoder {
         else { return false }
         let scan = Scan(first: first, last: last, isRefining: isProgressive && approximation >> 4 != 0, shift: isProgressive ? approximation & 15 : 0)
         position = end
+        // Nothing in this one is kept.
+        if first >= kept { return true }
         bits = 0
         bitCount = 0
         emptyRun = 0
@@ -391,7 +397,7 @@ private struct JPEGDecoder {
                 let v = count == 1 ? 1 : components[part.component].v
                 for row in 0..<v {
                     for column in 0..<h {
-                        let block = ((y * v + row) * components[part.component].blocksAcross + x * h + column) * 64
+                        let block = ((y * v + row) * components[part.component].blocksAcross + x * h + column) * kept
                         guard readBlock(block, of: part.component, scan, tables[index].dc, tables[index].ac) else { return false }
                     }
                 }
@@ -468,7 +474,10 @@ private struct JPEGDecoder {
             }
             place += zeros
             guard place <= scan.last else { return false }
-            components[index].coefficients[start + Self.zigzag[place]] = Int16(truncatingIfNeeded: number(size) << scan.shift)
+            let value = Int16(truncatingIfNeeded: number(size) << scan.shift)
+            if kept > 1 {
+                components[index].coefficients[start + Self.zigzag[place]] = value
+            }
             place += 1
         }
         return true
@@ -539,7 +548,7 @@ private struct JPEGDecoder {
         let table = quantization[component.table] ?? [UInt16](repeating: 1, count: 64)
         if isReduced {
             let samples = (0..<(component.blocksAcross * component.blocksDown)).map { block in
-                UInt8(clamping: (Int(component.coefficients[block * 64]) * Int(table[0]) + 1024) >> 3)
+                UInt8(clamping: (Int(component.coefficients[block]) * Int(table[0]) + 1024) >> 3)
             }
             return (component.blocksAcross, component.blocksDown, samples)
         }
