@@ -166,7 +166,26 @@ public enum Archive {
         #endif
     }
 
-    /// Packs items of one folder into a `.tar.gz` beside them.
+    /// The folder items are packed from, and each item's path in it: the
+    /// folder they're in, or the nearest that holds all of theirs. Items
+    /// inside another of them go with it.
+    static func layout(of items: [URL]) -> (folder: URL, paths: [String]) {
+        let items = items.map(\.standardizedFileURL)
+        let outermost = items.filter { item in
+            !items.contains { $0 != item && item.path.hasPrefix($0.path + "/") }
+        }
+        var common = outermost.first?.deletingLastPathComponent().pathComponents ?? ["/"]
+        for item in outermost.dropFirst() {
+            let folder = item.deletingLastPathComponent().pathComponents
+            common = zip(common, folder).prefix { $0.0 == $0.1 }.map(\.0)
+        }
+        let folder = NSString.path(withComponents: common)
+        return (URL(fileURLWithPath: folder, isDirectory: true), outermost.map {
+            $0.pathComponents.dropFirst(common.count).joined(separator: "/")
+        })
+    }
+
+    /// Packs items into a `.tar.gz` beside the first of them.
     ///
     /// - Parameter name: The archive's name without an extension; one
     ///   item's own name if left out, else "Archive".
@@ -187,7 +206,8 @@ public enum Archive {
             number += 1
         }
         let archive = parent.appendingPathComponent(unique)
-        let status = try FileOpener.run(tar, ["-czf", archive.path, "-C", parent.path, "--"] + items.map(\.lastPathComponent), waits: true)
+        let (folder, paths) = layout(of: items)
+        let status = try FileOpener.run(tar, ["-czf", archive.path, "-C", folder.path, "--"] + paths, waits: true)
         guard status == 0 else {
             try? FileManager.default.removeItem(at: archive)
             throw FileOperations.Failure.unsupported("The archive couldn't be made.")
