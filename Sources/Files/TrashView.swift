@@ -28,7 +28,7 @@ struct TrashView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button("Restore All") {
-                            model.perform { .restored(try items.map { try trash.restore($0) }, trash) }
+                            model.perform { .restored(try trash.restore(items), trash) }
                         }
                         Button("Empty Trash…", role: .destructive) { isEmptying = true }
                     } label: {
