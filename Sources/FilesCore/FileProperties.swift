@@ -179,12 +179,13 @@ public struct FileProperties: Sendable {
     ///
     /// - Parameter recursively: For a folder, also everything inside it.
     ///   Files inside keep their own execute bits: a folder's mean
-    ///   "enter", which isn't for files.
+    ///   "enter", which isn't for files. Links are left out, as what they
+    ///   lead to may be anywhere.
     public static func setPermissions(_ permissions: Permissions, of url: URL, recursively: Bool = false) throws {
         let manager = FileManager.default
         try manager.setAttributes([.posixPermissions: NSNumber(value: permissions.mode)], ofItemAtPath: url.path)
         guard recursively, let walker = manager.enumerator(at: url, includingPropertiesForKeys: [.isDirectoryKey]) else { return }
-        for case let inner as URL in walker {
+        for case let inner as URL in walker where !FileOperations.isSymbolicLink(inner) {
             let isFolder = (try? inner.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
             var mode = permissions.mode
             if !isFolder {
