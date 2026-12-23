@@ -115,15 +115,18 @@ public enum SystemLocales {
     /// with where its name is and where its locale is.
     static func names(inArchive data: Data) -> [String] {
         data.withUnsafeBytes { bytes in
-            func word(_ offset: Int) -> Int? {
+            func word(_ offset: Int) -> UInt32? {
                 guard offset >= 0, offset + 4 <= bytes.count else { return nil }
-                return Int(bytes.loadUnaligned(fromByteOffset: offset, as: UInt32.self))
+                return bytes.loadUnaligned(fromByteOffset: offset, as: UInt32.self)
             }
-            guard word(0) == 0xDE02_0109, let table = word(8), let size = word(16), size < 1_000_000 else { return [] }
+            // A word as an Int, which on a 32-bit target holds less than a word does:
+            // one too big for it cannot be an offset or a count in this file.
+            func offsetWord(_ offset: Int) -> Int? { word(offset).flatMap { Int(exactly: $0) } }
+            guard word(0) == 0xDE02_0109, let table = offsetWord(8), let size = offsetWord(16), size < 1_000_000 else { return [] }
             var names: [String] = []
             for index in 0..<size {
                 let entry = table + index * 12
-                guard let name = word(entry + 4), let locale = word(entry + 8) else { break }
+                guard let name = offsetWord(entry + 4), let locale = offsetWord(entry + 8) else { break }
                 guard name > 0, locale > 0, name < bytes.count else { continue }
                 let text = bytes[name..<min(name + 64, bytes.count)].prefix { $0 != 0 }
                 names.append(String(decoding: text, as: UTF8.self))
