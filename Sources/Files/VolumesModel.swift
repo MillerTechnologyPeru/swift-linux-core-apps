@@ -28,13 +28,13 @@ final class VolumesModel: ObservableObject {
     /// The volumes being mounted, unmounted or ejected.
     @Published private(set) var working: Set<String> = []
 
-    private var client: UDisksClient?
+    private var client: FilesVolumes.UDisksClient?
 
     /// Reads the volumes, then again whenever UDisks' objects change,
     /// until cancelled.
     func follow() async {
         do {
-            let client = try await UDisksClient.system()
+            let client = try await FilesVolumes.UDisksClient.system()
             self.client = client
             try await reload()
             usesUDisks = true
@@ -65,7 +65,7 @@ final class VolumesModel: ObservableObject {
         try await run(volume) { client in try await client.eject(volume) }
     }
 
-    private func run<T>(_ volume: DiskVolume, _ body: (UDisksClient) async throws -> T) async throws -> T {
+    private func run<T>(_ volume: DiskVolume, _ body: (FilesVolumes.UDisksClient) async throws -> T) async throws -> T {
         guard let client else { throw DiskVolumeError.unavailable }
         working.insert(volume.id)
         defer { working.remove(volume.id) }
