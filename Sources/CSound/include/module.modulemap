@@ -1,0 +1,4 @@
+module CSound {
+    header "CSound.h"
+    export *
+}
