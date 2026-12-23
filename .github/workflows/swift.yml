@@ -172,3 +172,33 @@ jobs:
           swift sdk list
       - name: Build (guest flavor)
         run: swift build --swift-sdk aarch64-swift-linux-musl
+
+  # Linux on armv7, a 32-bit target: Int is 32 bits there, which is what
+  # an integer literal or an Int(UInt32) written for 64 bits trips on. Built
+  # with xtremekforever's Swift SDK for Debian's armv7, as PureSwift/Bluetooth
+  # does; the guest flavor and the apps' logic, like the musl job, since the
+  # SDK has no SDL, Cairo or FontConfig.
+  linux-armv7:
+    name: Linux (armv7, ${{ matrix.release }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        swift: ["6.4.4"]
+        release: ["bookworm", "trixie"]
+    container: swift:${{ matrix.swift }}
+    env:
+      SDK: swift-${{ matrix.swift }}-RELEASE-debian-${{ matrix.release }}-armv7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: apt-get update -y; apt-get install -y wget
+      - name: Install the Swift SDK
+        run: |
+          wget "https://github.com/xtremekforever/swift-armv7/releases/download/${{ matrix.swift }}/$SDK-sdk.tar.gz"
+          tar -xf "$SDK-sdk.tar.gz"
+          mv "$SDK" "/opt/$SDK"
+      - name: Swift version
+        run: swift --version
+      - name: Build (guest flavor)
+        run: swift build --destination "/opt/$SDK/debian-${{ matrix.release }}.json"
