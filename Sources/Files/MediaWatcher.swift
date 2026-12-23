@@ -35,7 +35,7 @@ final class MediaWatcher {
         isRunning = true
         defer { isRunning = false }
         do {
-            let client = try await UDisksClient.system()
+            let client = try await FilesVolumes.UDisksClient.system()
             // Heard from before the first reading, so none is missed.
             let changes = try await client.changes()
             known = Set(try await client.volumes().map(\.id))
@@ -53,7 +53,7 @@ final class MediaWatcher {
         }
     }
 
-    private func arrived(_ volume: DiskVolume, client: UDisksClient) async {
+    private func arrived(_ volume: DiskVolume, client: FilesVolumes.UDisksClient) async {
         // As the settings are now; there's no need to follow them.
         guard let settings = try? await DesktopSettingsClient.connect() else { return }
         let values = await settings.read().appearance.values
